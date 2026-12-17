@@ -1,4 +1,4 @@
-// README screenshots (PNG) and animations (GIF) rendered by scripts/screenshots.mjs.
+// README screenshots (PNG) and animations (GIF) rendered by scripts/screenshots.mjs into screenshots/.
 // Every capture has a twin in the opposite theme showing the exact same state.
 import { baseConfig, critConfig, regenConfig, warnConfig } from "./mock-states.mjs";
 
