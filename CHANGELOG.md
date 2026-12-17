@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0 - 2026-12-17
+
+### Features
+
+- First release: the **Water Softener Card** (`custom:water-softener-card`) and **Water Softener Mini Card** (`custom:water-softener-mini-card`)
+- Illustrated 90 px header showing a resin cylinder with valve head and a brine tank whose crystalline salt bed empties proportionally to the remaining level, adapting to day and night themes
+- Full water softener tracking: salt level (%) and weight (kg), autonomy in days, estimated next refill date, last regeneration relative time and average interval, treated water (L / m³) and regeneration count
+- Live status & alerts: active **Regenerating** animation (flowing droplets + pulsing indicator driven by `regeneration_active` or smart-plug `power` threshold), **Low salt** / **Salt critical**, and **Regen overdue**
+- 30-day regeneration dot-strip timeline showing each regeneration day over the past month
+- Autonomous history analytics: derives 30-day regeneration events, last regeneration, average interval and salt autonomy directly from Home Assistant history (`regeneration_active`, `regenerations`, `power`, `salt_weight`, `salt_level`) when optional sensors are omitted
+- One-tap **I refilled** action with inline kg/bag picker (calls a configurable `refill_action` script/button with `kg` and `bags`, or updates `salt_weight` / `salt_level` `input_number` directly with 5-second **Undo**)
+- Tap on the illustrated brine tank or salt gauge opens Home Assistant's `more-info` dialog for the salt entity
+- Visual editor for both cards with device/smart-plug entity auto-detection, compact mode, 22 languages, zero external runtime dependencies

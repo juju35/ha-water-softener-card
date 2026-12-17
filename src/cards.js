@@ -1,0 +1,661 @@
+// ---------------------------------------------------------------------------
+// Cards: WaterSoftenerCard and WaterSoftenerMiniCard
+// ---------------------------------------------------------------------------
+import { ringGaugeSvg, softenerArtSvg } from "./artwork.js";
+import { ICONS, wsPlacePill } from "./core.js";
+import { clamp, domainOf, esc, fmtDateShort, fmtNum, intlLocale, lang, svgIcon, t } from "./helpers.js";
+import { rcMorph } from "./in-place-redraw.js";
+import {
+  computeSoftenerModel,
+  DAY_MS,
+  formatRelativeDays,
+  HISTORY_DAYS,
+  isEntityId,
+} from "./softener-math.js";
+import { STYLE } from "./styles.js";
+
+export const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
+export const isOutside = (card, ev) => {
+  const path = ev.composedPath();
+  return !path.includes(card) && !path.some((n) => DIALOG_TAGS.has(n.tagName));
+};
+
+export const watchOutside = (card, handler) => {
+  let downOutside = false;
+  const outside = (ev) => isOutside(card, ev);
+  const onDown = (ev) => {
+    downOutside = outside(ev);
+  };
+  const onUp = (ev) => {
+    if (downOutside && outside(ev)) handler(ev);
+    downOutside = false;
+  };
+  const onClick = (ev) => {
+    if (ev.detail === 0 && outside(ev)) handler(ev);
+  };
+  const onKey = (ev) => {
+    if (ev.key === "Escape") handler(ev);
+  };
+  return {
+    on() {
+      document.addEventListener("pointerdown", onDown, true);
+      document.addEventListener("pointerup", onUp, true);
+      document.addEventListener("click", onClick, true);
+      document.addEventListener("keydown", onKey, true);
+    },
+    off() {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", onKey, true);
+    },
+  };
+};
+
+export const HISTORY_TTL = 5 * 60 * 1000;
+
+export class WaterSoftenerBase extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._outside = watchOutside(this, () => this._onOutside());
+    this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+    this.shadowRoot.addEventListener("keydown", (ev) => this._onKeydown(ev));
+    this._history = { rowsByEntity: null, fetchedAt: 0, key: null, stateSig: null, pending: false };
+    this._refillOpen = false;
+    this._refillKg = null;
+    this._undo = null;
+    this._undoTick = null;
+    this._expanded = false;
+  }
+
+  setConfig(config) {
+    this._config = { ...(config || {}) };
+    this._sig = undefined;
+    this._history.key = null;
+    this._refillKg = null;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const sig = this._signature();
+    if (sig === this._sig) return;
+    this._sig = sig;
+    this._render();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  connectedCallback() {
+    if (this._hass) this._render();
+    if (typeof ResizeObserver !== "function") return;
+    this._resize ??= new ResizeObserver((entries) => {
+      const w = entries[entries.length - 1].contentRect.width;
+      if (w === this._fitWidth) return;
+      this._fitWidth = w;
+      cancelAnimationFrame(this._fitFrame);
+      this._fitFrame = requestAnimationFrame(() => this._fitPill());
+    });
+    this._resize.observe(this);
+    document.fonts?.ready?.then(() => this.isConnected && this._fitPill());
+  }
+
+  disconnectedCallback() {
+    this._outside.off();
+    this._clearUndo();
+    this._expanded = false;
+    this._resize?.disconnect();
+    this._fitWidth = undefined;
+    if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
+  }
+
+  _tr(k, vars) {
+    return t(this._hass, this._config, k, vars);
+  }
+
+  _watchedIds() {
+    const c = this._config || {};
+    return [
+      c.salt_level,
+      c.salt_weight,
+      c.autonomy,
+      c.next_refill,
+      c.regenerations,
+      c.regeneration_active,
+      c.regeneration_overdue,
+      c.water,
+      c.power,
+      c.last_regeneration,
+      c.avg_interval,
+    ].filter(isEntityId);
+  }
+
+  _historyEntities() {
+    const c = this._config || {};
+    return [...new Set([c.regeneration_active, c.regenerations, c.power, c.salt_weight, c.salt_level].filter(isEntityId).map((s) => s.trim()))];
+  }
+
+  _signature() {
+    const h = this._hass;
+    const c = this._config || {};
+    const states = this._watchedIds()
+      .map((id) => {
+        const s = h?.states?.[id];
+        return s ? `${id}=${s.state}:${s.last_updated}` : `${id}=`;
+      })
+      .join("|");
+    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}`;
+  }
+
+  _maybeFetchHistory() {
+    const entities = this._historyEntities();
+    if (!entities.length || typeof this._hass?.callWS !== "function") return;
+    const key = entities.join(",");
+    const stateSig = entities.map((id) => this._hass?.states?.[id]?.last_updated || "").join("|");
+    const stale = Date.now() - this._history.fetchedAt > HISTORY_TTL;
+    const changed = this._history.key !== key || this._history.stateSig !== stateSig;
+    if (this._history.pending || (!stale && !changed && this._history.rowsByEntity !== null)) return;
+
+    this._history.pending = true;
+    const now = Date.now();
+    const start = new Date(now - HISTORY_DAYS * DAY_MS).toISOString();
+    const end = new Date(now).toISOString();
+    this._hass
+      .callWS({
+        type: "history/history_during_period",
+        start_time: start,
+        end_time: end,
+        entity_ids: entities,
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      })
+      .then((res) => {
+        this._history = { rowsByEntity: res || {}, fetchedAt: Date.now(), key, stateSig, pending: false };
+        this._render();
+      })
+      .catch(() => {
+        this._history = { rowsByEntity: this._history.rowsByEntity || {}, fetchedAt: Date.now(), key, stateSig, pending: false };
+      });
+  }
+
+  _isDark() {
+    const mode = this._config?.illustration_theme || "auto";
+    if (mode === "night") return true;
+    if (mode === "day") return false;
+    return !!this._hass?.themes?.darkMode;
+  }
+
+  _fitPill() {
+    const heads = this.shadowRoot?.querySelectorAll(".hdr");
+    if (!heads) return;
+    for (const hdr of heads) {
+      const head = hdr.querySelector(".head");
+      const row = hdr.querySelector(".trow");
+      const ground = hdr.querySelector(".ground");
+      if (head && row) wsPlacePill(head, row, ground);
+    }
+  }
+
+  _onOutside() {
+    if (this._expanded) {
+      this._expanded = false;
+      this._outside.off();
+      this._render();
+    }
+  }
+
+  _openMoreInfo(entityId) {
+    if (!isEntityId(entityId)) return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
+
+  _setNumber(field, value) {
+    if (!field?.writable || !field.entity || !this._hass?.callService) return false;
+    const min = field.min ?? 0;
+    const max = field.max !== null && field.max !== undefined ? field.max : Infinity;
+    const clamped = clamp(Math.round(value * 100) / 100, min, max);
+    this._hass.callService("input_number", "set_value", { entity_id: field.entity, value: clamped });
+    return true;
+  }
+
+  _runRefillAction(rawAction, { kg, bags }) {
+    if (!this._hass?.callService || !rawAction) return false;
+    const spec = typeof rawAction === "string" ? { action: rawAction } : rawAction;
+    const act = String(spec.action || spec.service || "").trim();
+    if (!act) return false;
+
+    const target = spec.target && typeof spec.target === "object" ? spec.target : {};
+    const extraData = spec.data && typeof spec.data === "object" ? spec.data : {};
+
+    if (isEntityId(act)) {
+      const dom = domainOf(act);
+      if (dom === "input_button" || dom === "button") {
+        this._hass.callService(dom, "press", { entity_id: act });
+        return true;
+      }
+      if (dom === "script" && (act === "script.turn_on" || this._hass?.states?.[act])) {
+        if (act === "script.turn_on") {
+          this._hass.callService("script", "turn_on", { ...target, ...extraData });
+        } else {
+          this._hass.callService("script", "turn_on", { entity_id: act, variables: { kg, bags, ...extraData } });
+        }
+        return true;
+      }
+      const [sDom, sName] = act.split(".");
+      this._hass.callService(sDom, sName, { ...target, ...extraData });
+      return true;
+    }
+    return false;
+  }
+
+  _clearUndo() {
+    if (this._undoTick) {
+      clearInterval(this._undoTick);
+      this._undoTick = null;
+    }
+    this._undo = null;
+  }
+
+  _startUndo(label, prevWeight, prevLevel) {
+    this._clearUndo();
+    this._undo = { label, prevWeight, prevLevel, left: 5 };
+    this._undoTick = setInterval(() => {
+      if (!this._undo) return this._clearUndo();
+      this._undo.left -= 1;
+      if (this._undo.left <= 0) this._clearUndo();
+      this._render();
+    }, 1000);
+  }
+
+  _openRefill() {
+    const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
+    this._refillOpen = !this._refillOpen;
+    if (this._refillOpen && (this._refillKg === null || this._refillKg <= 0)) {
+      this._refillKg = model.bagSize;
+    }
+    this._render();
+  }
+
+  _confirmRefill() {
+    const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
+    const kg = Math.max(1, this._refillKg ?? model.bagSize);
+    const bags = Math.round((kg / model.bagSize) * 100) / 100;
+
+    if (this._config?.refill_action) {
+      this._runRefillAction(this._config.refill_action, { kg, bags });
+    } else {
+      const prevWeight = model.fields.weight.writable ? model.fields.weight.value : null;
+      const prevLevel = model.fields.level.writable ? model.fields.level.value : null;
+      let changed = false;
+      if (model.fields.weight.writable) {
+        changed = this._setNumber(model.fields.weight, (prevWeight ?? 0) + kg) || changed;
+      }
+      if (model.fields.level.writable) {
+        const deltaPct = Math.round((kg / model.capacityKg) * 100);
+        changed = this._setNumber(model.fields.level, (prevLevel ?? 0) + deltaPct) || changed;
+      }
+      if (changed) {
+        this._startUndo(this._tr("undo_refill", { kg }), prevWeight, prevLevel);
+      }
+    }
+    this._refillOpen = false;
+    this._render();
+  }
+
+  _undoLast() {
+    if (!this._undo) return;
+    const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
+    if (this._undo.prevWeight !== null && model.fields.weight.writable) {
+      this._setNumber(model.fields.weight, this._undo.prevWeight);
+    }
+    if (this._undo.prevLevel !== null && model.fields.level.writable) {
+      this._setNumber(model.fields.level, this._undo.prevLevel);
+    }
+    this._clearUndo();
+    this._render();
+  }
+
+  _onKeydown(ev) {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    const btn = ev.target?.closest?.("[data-act]");
+    if (!btn || btn.tagName === "BUTTON") return;
+    ev.preventDefault();
+    this._handleAct(btn);
+  }
+
+  _onClick(ev) {
+    const btn = ev.target?.closest?.("[data-act]");
+    if (!btn) return;
+    this._handleAct(btn);
+  }
+
+  _handleAct(btn) {
+    const act = btn.getAttribute("data-act");
+    if (act === "more-info") {
+      this._openMoreInfo(btn.getAttribute("data-entity"));
+    } else if (act === "open-refill") {
+      this._openRefill();
+    } else if (act === "refill-step") {
+      const dir = Number(btn.getAttribute("data-dir") || 0);
+      const step = Number(btn.getAttribute("data-step") || 5);
+      this._refillKg = clamp((this._refillKg ?? 25) + dir * step, 1, 500);
+      this._render();
+    } else if (act === "refill-set") {
+      this._refillKg = clamp(Number(btn.getAttribute("data-kg") || 25), 1, 500);
+      this._render();
+    } else if (act === "refill-confirm") {
+      this._confirmRefill();
+    } else if (act === "refill-cancel") {
+      this._refillOpen = false;
+      this._render();
+    } else if (act === "undo") {
+      this._undoLast();
+    } else if (act === "zoom") {
+      this._expanded = true;
+      this._outside.on();
+      this._render();
+    } else if (act === "close") {
+      this._expanded = false;
+      this._outside.off();
+      this._render();
+    }
+  }
+
+  _badgeIconHtml(model) {
+    if (model.customIcon) return `<ha-icon icon="${esc(model.customIcon)}"></ha-icon>`;
+    return svgIcon(ICONS.softener);
+  }
+
+  _renderHeader(model, locale, closeBtn = false) {
+    const night = this._isDark() ? " night" : "";
+    const parts = [];
+    if (model.pct !== null) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
+    if (model.saltKg !== null) parts.push(`${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg`);
+    if (model.isRegenerating && model.powerW !== null) parts.push(`${fmtNum(model.powerW, 0, locale)} W`);
+    const sub = parts.length ? parts.join(" · ") : this._tr("st_no_data");
+    const entityAttr = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0" title="${esc(this._tr("tap_more_info"))}"` : "";
+    const animate = this._config?.animations !== false;
+
+    return `
+      <div class="hdr${night}${closeBtn ? " has-btn" : ""}">
+        <div class="scene${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${softenerArtSvg(model, { animate })}</div>
+        <div class="ground"></div>
+        <div class="head">
+          <div class="badge-icon${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${this._badgeIconHtml(model)}</div>
+          <div class="titles">
+            <div class="trow">
+              <div class="name">${esc(model.title)}</div>
+              <div class="pill" data-rc-keep="data-wrap data-dot">
+                <span class="dot"></span>
+                <span class="ink">${esc(model.statusText)}</span>
+              </div>
+            </div>
+            <div class="sub">${esc(sub)}</div>
+          </div>
+        </div>
+        ${closeBtn ? `<button class="rbtn" data-act="close" aria-label="${esc(this._tr("close"))}">${svgIcon(ICONS.close)}</button>` : ""}
+      </div>
+    `;
+  }
+
+  _renderTiles(model, locale) {
+    const saltVal =
+      model.pct !== null
+        ? `${fmtNum(model.pct, 0, locale)} %`
+        : model.saltKg !== null
+          ? `${fmtNum(model.saltKg, 0, locale)} kg`
+          : "—";
+    const saltNote =
+      model.saltKg !== null && model.pct !== null
+        ? `${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg ${this._tr("remaining")}`
+        : model.moreInfoEntity
+          ? this._tr("tap_more_info")
+          : "—";
+
+    const autoVal = model.autonomyDays !== null ? `${fmtNum(model.autonomyDays, 0, locale)} ${this._tr("days_unit")}` : "—";
+    const autoNote = model.nextRefillMs !== null ? this._tr("refill_on", { date: fmtDateShort(model.nextRefillMs, locale) }) : "—";
+
+    const lastVal = model.isRegenerating ? this._tr("in_progress") : formatRelativeDays(this._hass, this._config, model.lastRegenDays);
+    const lastNote =
+      model.avgIntervalDays !== null
+        ? this._tr("avg_every", { d: fmtNum(model.avgIntervalDays, model.avgIntervalDays % 1 === 0 ? 0 : 1, locale) })
+        : model.powerW !== null && model.isRegenerating
+          ? `${fmtNum(model.powerW, 0, locale)} W`
+          : "—";
+
+    const waterVal =
+      model.waterValue !== null
+        ? `${fmtNum(model.waterValue, model.waterUnit === "m³" ? 2 : 0, locale)} ${model.waterUnit}`
+        : model.regenCount !== null
+          ? fmtNum(model.regenCount, 0, locale)
+          : "—";
+    const waterNote =
+      model.waterValue !== null && model.regenCount !== null
+        ? this._tr(model.regenCountIs30d ? "regens_30d_note" : "regens_total", { n: fmtNum(model.regenCount, 0, locale) })
+        : model.regenCount !== null
+          ? this._tr(model.regenCountIs30d ? "regens_30d_note" : "regens_total", { n: fmtNum(model.regenCount, 0, locale) })
+          : "—";
+
+    const hlSalt = model.status === "warn" || model.status === "crit" ? " hl" : "";
+    const hlRegen = model.status === "regen" || model.isOverdue ? " hl" : "";
+    const saltClick = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0"` : "";
+
+    return `
+      <div class="grid">
+        <div class="tile${hlSalt}${model.moreInfoEntity ? " clickable" : ""}"${saltClick}>
+          <div class="lbl">${esc(this._tr("salt_level"))}</div>
+          <div class="val">${esc(saltVal)}</div>
+          <div class="note">${esc(saltNote)}</div>
+        </div>
+        <div class="tile">
+          <div class="lbl">${esc(this._tr("autonomy"))}</div>
+          <div class="val">${esc(autoVal)}</div>
+          <div class="note">${esc(autoNote)}</div>
+        </div>
+        <div class="tile${hlRegen}">
+          <div class="lbl">${esc(this._tr("last_regen"))}</div>
+          <div class="val">${esc(lastVal)}</div>
+          <div class="note">${esc(lastNote)}</div>
+        </div>
+        <div class="tile">
+          <div class="lbl">${esc(model.waterValue !== null ? this._tr("water_treated") : this._tr("regenerations"))}</div>
+          <div class="val">${esc(waterVal)}</div>
+          <div class="note">${esc(waterNote)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  _renderTimeline(model, locale) {
+    if (this._config?.compact || this._config?.show_history === false) return "";
+    const days = model.timeline30d || [];
+    if (!days.length) return "";
+    const countLabel =
+      model.regen30dCount > 0
+        ? this._tr("regens_30d_note", { n: model.regen30dCount })
+        : this._tr("no_regen_30d");
+
+    const dots = days
+      .map((d) => {
+        const cls = d.regenerating ? "day-dot now" : d.active ? "day-dot hit" : d.isToday ? "day-dot today" : "day-dot";
+        const tip = `${fmtDateShort(d.dayStartMs, locale)}: ${d.active ? this._tr("regen_day") : "—"}`;
+        return `<span class="${cls}" title="${esc(tip)}"></span>`;
+      })
+      .join("");
+
+    return `
+      <div class="strip">
+        <div class="strip-head"><span>${esc(this._tr("history_30d"))}</span><strong>${esc(countLabel)}</strong></div>
+        <div class="dots">${dots}</div>
+        <div class="strip-ax"><span>${esc(this._tr("days_ago", { d: 30 }))}</span><span>${esc(this._tr("days_ago", { d: 15 }))}</span><span>${esc(this._tr("today"))}</span></div>
+      </div>
+    `;
+  }
+
+  _renderActions(model) {
+    const canRefill = !!this._config?.refill_action || model.fields.weight.writable || model.fields.level.writable;
+    if (!canRefill) return "";
+
+    return `
+      <div class="actions">
+        <button class="btn primary" data-act="open-refill">${svgIcon(ICONS.plus)}${esc(this._tr("refill_btn"))}</button>
+      </div>
+    `;
+  }
+
+  _renderRefillDrawer(model) {
+    if (!this._refillOpen) return "";
+    const kg = this._refillKg ?? model.bagSize;
+    const bags = Math.round((kg / model.bagSize) * 10) / 10;
+    const bagText = `${bags} ${bags === 1 ? this._tr("bag_one") : this._tr("bag_many")}`;
+
+    return `
+      <div class="refill-box">
+        <div class="refill-top">
+          <span>${esc(this._tr("refill_title"))}</span>
+          <span>${esc(`${kg} kg · ${bagText}`)}</span>
+        </div>
+        <div class="refill-row">
+          <div class="refill-presets">
+            <button class="btn sm" data-act="refill-set" data-kg="${model.bagSize}">+1 ${esc(this._tr("bag_one"))} (${model.bagSize} kg)</button>
+            <button class="btn sm" data-act="refill-set" data-kg="${model.bagSize * 2}">+2 ${esc(this._tr("bag_many"))} (${model.bagSize * 2} kg)</button>
+          </div>
+          <div class="qstep">
+            <button class="qbtn" data-act="refill-step" data-dir="-1" data-step="5" aria-label="${esc(this._tr("decrease"))}">−</button>
+            <span class="qval">${esc(`${kg} kg`)}</span>
+            <button class="qbtn" data-act="refill-step" data-dir="1" data-step="5" aria-label="${esc(this._tr("increase"))}">+</button>
+          </div>
+        </div>
+        <div class="refill-acts">
+          <button class="btn sm" data-act="refill-cancel">${esc(this._tr("cancel"))}</button>
+          <button class="btn sm primary" data-act="refill-confirm">${svgIcon(ICONS.check)}${esc(this._tr("confirm"))}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  _renderUndoBar() {
+    if (!this._undo) return "";
+    return `
+      <div class="bar-msg">
+        <span>${esc(this._undo.label)}</span>
+        <div class="btns">
+          <button class="btn sm primary" data-act="undo">${svgIcon(ICONS.undo)}${esc(this._tr("undo", { s: this._undo.left }))}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  _renderFullCard(model, locale, { closeBtn = false } = {}) {
+    return `
+      <ha-card class="full ${model.status}">
+        ${this._renderHeader(model, locale, closeBtn)}
+        <div class="body">
+          ${this._renderTiles(model, locale)}
+          ${this._renderTimeline(model, locale)}
+          ${this._renderActions(model)}
+          ${this._renderRefillDrawer(model)}
+          ${this._renderUndoBar()}
+        </div>
+      </ha-card>
+    `;
+  }
+
+  _applyHtml(html) {
+    rcMorph(this.shadowRoot, `<style>${STYLE}</style>${html}`);
+    this._fitPill();
+  }
+
+  _render() {
+    if (!this._config) return;
+    this._maybeFetchHistory();
+    const locale = intlLocale(this._hass, this._config);
+    const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
+    this._applyHtml(this._view(model, locale));
+  }
+}
+
+export class WaterSoftenerCard extends WaterSoftenerBase {
+  static getConfigElement() {
+    return document.createElement("water-softener-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    const ids = Object.keys(hass?.states || {});
+    const level = ids.find((id) => /(salt.*level|niveau.*sel|softener.*salt)/.test(id));
+    const weight = ids.find((id) => /^input_number\..*(salt|sel|softener|adoucisseur)/.test(id));
+    return {
+      name: "Water softener",
+      ...(level ? { salt_level: level } : {}),
+      ...(weight ? { salt_weight: weight } : {}),
+      bag_size: 25,
+    };
+  }
+
+  _view(model, locale) {
+    return this._renderFullCard(model, locale);
+  }
+}
+
+export class WaterSoftenerMiniCard extends WaterSoftenerBase {
+  static getConfigElement() {
+    return document.createElement("water-softener-mini-card-editor");
+  }
+
+  static getStubConfig(hass) {
+    return WaterSoftenerCard.getStubConfig(hass);
+  }
+
+  _view(model, locale) {
+    const pctText = model.pct !== null ? `${model.pct}%` : "—";
+    const badgeParts = [];
+    if (model.saltKg !== null) badgeParts.push(`${fmtNum(model.saltKg, 0, locale)} kg`);
+    if (model.autonomyDays !== null) badgeParts.push(`${fmtNum(model.autonomyDays, 0, locale)} ${this._tr("day_short")}`);
+    const statusBadge = model.isRegenerating ? model.statusText : badgeParts.join(" · ") || model.statusText;
+
+    const subParts = [];
+    if (model.lastRegenDays !== null) subParts.push(`${this._tr("last_regen_short")}: ${formatRelativeDays(this._hass, this._config, model.lastRegenDays)}`);
+    if (model.waterValue !== null) subParts.push(`${fmtNum(model.waterValue, 0, locale)} ${model.waterUnit}`);
+    if (model.isOverdue) subParts.push(this._tr("st_regen_overdue"));
+
+    const canRefill = !!this._config?.refill_action || model.fields.weight.writable || model.fields.level.writable;
+    const showZoom = this._config?.zoom !== false;
+    const ringAttr = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0"` : "";
+
+    const miniCard = `
+      <ha-card class="mini ${model.status}">
+        <div class="mini-row">
+          <div class="ring-wrap${model.moreInfoEntity ? " clickable" : ""}"${ringAttr}>
+            ${ringGaugeSvg(model.pct)}
+            <span class="ring-pct">${esc(pctText)}</span>
+          </div>
+          <div class="mini-info">
+            <div class="mini-top">
+              <span class="mini-name">${esc(model.title)}</span>
+              <span class="pill"><span class="dot"></span><span class="ink">${esc(statusBadge)}</span></span>
+            </div>
+            <div class="mini-sub">${esc(subParts.join(" · ") || model.statusText)}</div>
+          </div>
+          <div class="mini-acts">
+            ${canRefill ? `<button class="btn sm primary" data-act="open-refill" aria-label="${esc(this._tr("refill_btn"))}">+${model.bagSize}</button>` : ""}
+            ${showZoom ? `<button class="rbtn" data-act="zoom" data-zoom aria-label="${esc(this._tr("expand"))}">${svgIcon(ICONS.expand)}</button>` : ""}
+          </div>
+        </div>
+        ${this._refillOpen || this._undo ? `<div class="mini-extra">${this._refillOpen ? this._renderRefillDrawer(model) : ""}${this._renderUndoBar()}</div>` : ""}
+      </ha-card>
+    `;
+
+    if (!this._expanded) return miniCard;
+    return `
+      <div class="stack">
+        ${miniCard}
+        <div class="veil" data-act="close"></div>
+        <div class="popup">${this._renderFullCard(model, locale, { closeBtn: true })}</div>
+      </div>
+    `;
+  }
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <radialGradient id="g" cx=".3" cy=".25" r=".9">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="60" cy="60" r="60" fill="#0284c7"/>
+  <circle cx="60" cy="60" r="60" fill="url(#g)" opacity=".28"/>
+  <!-- Resin cylinder & valve head -->
+  <rect x="24" y="34" width="16" height="8" rx="2.5" fill="#fff" opacity=".9"/>
+  <rect x="22" y="43" width="20" height="50" rx="6" fill="none" stroke="#fff" stroke-width="2.5" opacity=".95"/>
+  <rect x="26" y="48" width="12" height="40" rx="3" fill="#fff" opacity=".3"/>
+  <!-- Connecting pipe -->
+  <path d="M40 38 H54 V44" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+  <!-- Brine tank with salt bed -->
+  <rect x="46" y="40" width="50" height="5.5" rx="2.5" fill="#fff" opacity=".95"/>
+  <rect x="48" y="46" width="46" height="47" rx="6" fill="none" stroke="#fff" stroke-width="2.5" opacity=".95"/>
+  <rect x="52" y="64" width="38" height="25" rx="3" fill="#fff" opacity=".9"/>
+  <polygon points="55,64 63,60 70,64" fill="#fff" opacity=".95"/>
+  <polygon points="71,64 80,59 88,64" fill="#fff" opacity=".95"/>
+  <!-- Water droplet badge -->
+  <circle cx="90" cy="30" r="15" fill="#fff"/>
+  <path d="M90 19c0 0-6 6.8-6 11.2a6 6 0 0 0 12 0c0-4.4-6-11.2-6-11.2z" fill="#0284c7"/>
+</svg>

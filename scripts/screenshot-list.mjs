@@ -1,0 +1,22 @@
+// README screenshots (PNG) and animations (GIF) rendered by scripts/screenshots.mjs.
+// Every capture has a twin in the opposite theme showing the exact same state.
+import { baseConfig, critConfig, regenConfig, warnConfig } from "./mock-states.mjs";
+
+const pair = (base, other = "dark") => [
+  { ...base, theme: other === "dark" ? "light" : "dark" },
+  { ...base, file: `${base.file}-${other}`, theme: other === "dark" ? "dark" : "light" },
+];
+
+export const shots = [
+  ...pair({ file: "card", type: "water-softener-card", width: 460, config: baseConfig }),
+  ...pair({ file: "card-warn", type: "water-softener-card", width: 460, config: warnConfig }),
+  ...pair({ file: "card-crit", type: "water-softener-card", width: 460, config: critConfig }),
+  ...pair({ file: "card-regen", type: "water-softener-card", width: 460, config: regenConfig }),
+  ...pair({ file: "card-narrow", type: "water-softener-card", width: 238, config: warnConfig }),
+  ...pair({ file: "mini-card", type: "water-softener-mini-card", width: 380, config: baseConfig }),
+  ...pair({ file: "mini-card-zoom", type: "water-softener-mini-card", width: 460, config: warnConfig, clicks: ["[data-zoom]"] }),
+];
+
+export const gifs = [
+  ...pair({ file: "regen", type: "water-softener-card", width: 460, config: regenConfig, scene: true }),
+];

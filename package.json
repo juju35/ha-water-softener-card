@@ -1,0 +1,19 @@
+{
+  "name": "ha-water-softener-card",
+  "version": "1.0.0",
+  "description": "Illustrated Lovelace cards for Home Assistant to track water softener salt stock, autonomy, regenerations, treated water and smart-plug regeneration detection.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs && node --check dist/water-softener-card.js",
+    "test": "node --test test/*.test.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "css-tree": "^3.2.1",
+    "playwright": "^1.65.1"
+  }
+}
