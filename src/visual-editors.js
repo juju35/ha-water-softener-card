@@ -21,7 +21,9 @@ export class WaterSoftenerEditorBase extends HTMLElement {
       power_threshold: DEFAULT_POWER_THRESHOLD,
       illustration_theme: "auto",
       language: "",
+      water_period: "",
       show_history: true,
+      show_water_chart: true,
       animations: true,
       compact: false,
     };
@@ -92,6 +94,36 @@ export class WaterSoftenerEditorBase extends HTMLElement {
       { name: "power", selector: { entity: { domain: "sensor" } } },
       { name: "water", selector: { entity: { domain: "sensor" } } },
       {
+        name: "water_period",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "", label: tr("water_period_auto") },
+              { value: "since_regen", label: tr("water_period_since_regen_full") },
+              { value: "today", label: tr("water_period_today_full") },
+              { value: "total", label: tr("water_period_total_full") },
+            ],
+          },
+        },
+      },
+      {
+        type: "expandable",
+        name: "",
+        flatten: true,
+        title: tr("ed_water_section"),
+        icon: "mdi:water-check",
+        schema: [
+          { name: "water_today", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "water_7d", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "water_30d", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "hardness_in", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "hardness_out", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "pressure", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "salt_consumption", selector: { entity: NUMBER_OR_SENSOR } },
+        ],
+      },
+      {
         type: "expandable",
         name: "",
         flatten: true,
@@ -150,7 +182,7 @@ export class WaterSoftenerEditorBase extends HTMLElement {
       {
         type: "grid",
         name: "",
-        schema: ["show_history", "animations", "compact"].map((name) => ({ name, selector: { boolean: {} } })),
+        schema: ["show_history", "show_water_chart", "animations", "compact"].map((name) => ({ name, selector: { boolean: {} } })),
       },
     ];
   }
@@ -214,7 +246,7 @@ export class WaterSoftenerMiniCardEditor extends WaterSoftenerEditorBase {
       {
         type: "grid",
         name: "",
-        schema: ["zoom", "show_history", "animations"].map((name) => ({ name, selector: { boolean: {} } })),
+        schema: ["zoom", "show_history", "show_water_chart", "animations"].map((name) => ({ name, selector: { boolean: {} } })),
       },
     ];
   }

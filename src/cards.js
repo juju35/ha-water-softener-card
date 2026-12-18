@@ -127,6 +127,13 @@ export class WaterSoftenerBase extends HTMLElement {
       c.regeneration_active,
       c.regeneration_overdue,
       c.water,
+      c.water_today,
+      c.water_7d,
+      c.water_30d,
+      c.hardness_in,
+      c.hardness_out,
+      c.pressure,
+      c.salt_consumption,
       c.power,
       c.last_regeneration,
       c.avg_interval,
@@ -135,7 +142,12 @@ export class WaterSoftenerBase extends HTMLElement {
 
   _historyEntities() {
     const c = this._config || {};
-    return [...new Set([c.regeneration_active, c.regenerations, c.power, c.salt_weight, c.salt_level].filter(isEntityId).map((s) => s.trim()))];
+    const waterHist = isEntityId(c.water_today)
+      ? c.water_today
+      : isEntityId(c.water) && (c.water_period === "today" || c.water_period === "total")
+        ? c.water
+        : null;
+    return [...new Set([c.regeneration_active, c.regenerations, c.power, c.salt_weight, c.salt_level, waterHist].filter(isEntityId).map((s) => s.trim()))];
   }
 
   _signature() {
@@ -402,6 +414,14 @@ export class WaterSoftenerBase extends HTMLElement {
     `;
   }
 
+  _moreInfoAttr(entityId) {
+    return entityId ? ` data-act="more-info" data-entity="${esc(entityId)}" role="button" tabindex="0"` : "";
+  }
+
+  _fmtVol(value, unit, locale) {
+    return `${fmtNum(value, unit === "m³" ? 2 : 0, locale)} ${unit}`;
+  }
+
   _renderTiles(model, locale) {
     const saltVal =
       model.pct !== null
@@ -410,15 +430,24 @@ export class WaterSoftenerBase extends HTMLElement {
           ? `${fmtNum(model.saltKg, 0, locale)} kg`
           : "—";
     const saltNote =
-      model.saltKg !== null && model.pct !== null
-        ? `${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg ${this._tr("remaining")}`
-        : model.moreInfoEntity
-          ? this._tr("tap_more_info")
-          : "—";
+      model.saltUnavailable
+        ? this._tr("unavailable")
+        : model.saltKg !== null && model.pct !== null
+          ? `${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg ${this._tr("remaining")}`
+          : model.moreInfoEntity
+            ? this._tr("tap_more_info")
+            : "—";
 
+    const autoEntity = model.fields.autonomy.entity || model.fields.nextRefill.entity;
+    const autoUnavailable = !!autoEntity && model.autonomyDays === null && model.nextRefillMs === null;
     const autoVal = model.autonomyDays !== null ? `${fmtNum(model.autonomyDays, 0, locale)} ${this._tr("days_unit")}` : "—";
-    const autoNote = model.nextRefillMs !== null ? this._tr("refill_on", { date: fmtDateShort(model.nextRefillMs, locale) }) : "—";
+    const autoNote = autoUnavailable
+      ? this._tr("unavailable")
+      : model.nextRefillMs !== null
+        ? this._tr("refill_on", { date: fmtDateShort(model.nextRefillMs, locale) })
+        : "—";
 
+    const lastEntity = model.fields.lastRegen.entity || model.fields.active.entity || model.fields.regens.entity || model.fields.power.entity;
     const lastVal = model.isRegenerating ? this._tr("in_progress") : formatRelativeDays(this._hass, this._config, model.lastRegenDays);
     const lastNote =
       model.avgIntervalDays !== null
@@ -427,45 +456,166 @@ export class WaterSoftenerBase extends HTMLElement {
           ? `${fmtNum(model.powerW, 0, locale)} W`
           : "—";
 
+    const showWater = model.waterConfigured || model.waterValue !== null;
+    const waterLbl = showWater
+      ? model.waterPeriod
+        ? this._tr(`water_period_${model.waterPeriod}_lbl`)
+        : this._tr("water_treated")
+      : this._tr("regenerations");
+    const waterTitle = model.waterPeriod ? ` title="${esc(this._tr(`water_period_${model.waterPeriod}_full`))}"` : "";
     const waterVal =
       model.waterValue !== null
-        ? `${fmtNum(model.waterValue, model.waterUnit === "m³" ? 2 : 0, locale)} ${model.waterUnit}`
-        : model.regenCount !== null
-          ? fmtNum(model.regenCount, 0, locale)
-          : "—";
-    const waterNote =
-      model.waterValue !== null && model.regenCount !== null
+        ? this._fmtVol(model.waterValue, model.waterUnit, locale)
+        : model.waterConfigured
+          ? "—"
+          : model.regenCount !== null
+            ? fmtNum(model.regenCount, 0, locale)
+            : "—";
+    const regenNote =
+      model.regenCount !== null
         ? this._tr(model.regenCountIs30d ? "regens_30d_note" : "regens_total", { n: fmtNum(model.regenCount, 0, locale) })
-        : model.regenCount !== null
-          ? this._tr(model.regenCountIs30d ? "regens_30d_note" : "regens_total", { n: fmtNum(model.regenCount, 0, locale) })
-          : "—";
+        : null;
+    const waterNote = model.waterUnavailable ? (regenNote ? `${this._tr("unavailable")} · ${regenNote}` : this._tr("unavailable")) : regenNote || "—";
 
     const hlSalt = model.status === "warn" || model.status === "crit" ? " hl" : "";
     const hlRegen = model.status === "regen" || model.isOverdue ? " hl" : "";
-    const saltClick = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0"` : "";
+    const waterEntity = model.fields.water.entity || model.fields.regens.entity;
 
     return `
       <div class="grid">
-        <div class="tile${hlSalt}${model.moreInfoEntity ? " clickable" : ""}"${saltClick}>
+        <div class="tile${hlSalt}${model.saltUnavailable ? " na" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
           <div class="lbl">${esc(this._tr("salt_level"))}</div>
           <div class="val">${esc(saltVal)}</div>
           <div class="note">${esc(saltNote)}</div>
         </div>
-        <div class="tile">
+        <div class="tile${autoUnavailable ? " na" : ""}${autoEntity ? " clickable" : ""}"${this._moreInfoAttr(autoEntity)}>
           <div class="lbl">${esc(this._tr("autonomy"))}</div>
           <div class="val">${esc(autoVal)}</div>
           <div class="note">${esc(autoNote)}</div>
         </div>
-        <div class="tile${hlRegen}">
+        <div class="tile${hlRegen}${lastEntity ? " clickable" : ""}"${this._moreInfoAttr(lastEntity)}>
           <div class="lbl">${esc(this._tr("last_regen"))}</div>
           <div class="val">${esc(lastVal)}</div>
           <div class="note">${esc(lastNote)}</div>
         </div>
-        <div class="tile">
-          <div class="lbl">${esc(model.waterValue !== null ? this._tr("water_treated") : this._tr("regenerations"))}</div>
+        <div class="tile${model.waterUnavailable ? " na" : ""}${waterEntity ? " clickable" : ""}"${this._moreInfoAttr(waterEntity)}>
+          <div class="lbl"${waterTitle}>${esc(waterLbl)}</div>
           <div class="val">${esc(waterVal)}</div>
           <div class="note">${esc(waterNote)}</div>
         </div>
+      </div>
+    `;
+  }
+
+  _renderMiniTile({ label, value, note, entity, unavailable = false }) {
+    return `
+      <div class="tile${unavailable ? " na" : ""}${entity ? " clickable" : ""}"${this._moreInfoAttr(entity)}>
+        <div class="lbl">${esc(label)}</div>
+        <div class="val">${esc(value)}</div>
+        ${note ? `<div class="note">${esc(note)}</div>` : ""}
+      </div>
+    `;
+  }
+
+  _renderExtendedMetrics(model, locale) {
+    const volTiles = [];
+    for (const [key, field] of [
+      ["water_today_lbl", model.waterTotals.today],
+      ["water_7d_lbl", model.waterTotals.d7],
+      ["water_30d_lbl", model.waterTotals.d30],
+    ]) {
+      if (!field.entity) continue;
+      const unit = field.unit || model.waterUnit || "L";
+      const unavailable = !field.available;
+      volTiles.push(
+        this._renderMiniTile({
+          label: this._tr(key),
+          value: unavailable ? "—" : this._fmtVol(field.value, unit, locale),
+          note: unavailable ? this._tr("unavailable") : "",
+          entity: field.entity,
+          unavailable,
+        }),
+      );
+    }
+
+    const qualityTiles = [];
+    const { hardnessIn, hardnessOut, pressure, saltEfficiency } = model;
+    if (hardnessIn.entity || hardnessOut.entity) {
+      const fmtH = (f) => {
+        if (!f.entity) return null;
+        if (!f.available) return "—";
+        const d = f.value % 1 === 0 ? 0 : 1;
+        return `${fmtNum(f.value, d, locale)}${f.unit ? ` ${f.unit}` : ""}`;
+      };
+      const inTxt = fmtH(hardnessIn);
+      const outTxt = fmtH(hardnessOut);
+      const val = inTxt && outTxt ? `${inTxt} → ${outTxt}` : inTxt || outTxt || "—";
+      const anyMiss = (hardnessIn.entity && !hardnessIn.available) || (hardnessOut.entity && !hardnessOut.available);
+      qualityTiles.push(
+        this._renderMiniTile({
+          label: this._tr("hardness"),
+          value: val,
+          note: anyMiss ? this._tr("unavailable") : hardnessIn.entity && hardnessOut.entity ? this._tr("hardness_in_out") : "",
+          entity: hardnessOut.entity || hardnessIn.entity,
+          unavailable: anyMiss && (!hardnessIn.available && !hardnessOut.available),
+        }),
+      );
+    }
+    if (pressure.entity) {
+      const unavailable = !pressure.available;
+      const d = pressure.value !== null && Math.abs(pressure.value * 10 - Math.round(pressure.value * 10)) < 1e-6 ? 1 : 2;
+      qualityTiles.push(
+        this._renderMiniTile({
+          label: this._tr("water_pressure"),
+          value: unavailable ? "—" : `${fmtNum(pressure.value, d, locale)}${pressure.unit ? ` ${pressure.unit}` : ""}`,
+          note: unavailable ? this._tr("unavailable") : "",
+          entity: pressure.entity,
+          unavailable,
+        }),
+      );
+    }
+    if (saltEfficiency) {
+      const unavailable = !saltEfficiency.available;
+      qualityTiles.push(
+        this._renderMiniTile({
+          label: this._tr("salt_efficiency"),
+          value: unavailable ? "—" : `${fmtNum(saltEfficiency.value, 2, locale)} ${saltEfficiency.unit}`,
+          note: unavailable ? this._tr("unavailable") : saltEfficiency.periodDays ? this._tr("over_days", { d: saltEfficiency.periodDays }) : "",
+          entity: this._config?.salt_consumption || null,
+          unavailable,
+        }),
+      );
+    }
+
+    return [
+      volTiles.length ? `<div class="sub-grid">${volTiles.join("")}</div>` : "",
+      qualityTiles.length ? `<div class="sub-grid">${qualityTiles.join("")}</div>` : "",
+    ]
+      .filter(Boolean)
+      .join("");
+  }
+
+  _renderWaterChart(model, locale) {
+    if (this._config?.compact || this._config?.show_water_chart === false || !model.dailyWater?.days?.length) return "";
+    const { days, unit } = model.dailyWater;
+    const validVals = days.filter((d) => !d.missing && d.value !== null).map((d) => d.value);
+    if (!validVals.length) return "";
+    const maxVal = Math.max(1, ...validVals);
+    const cols = days
+      .map((d) => {
+        const tip = `${fmtDateShort(d.dayStartMs, locale)}: ${d.missing ? this._tr("unavailable") : this._fmtVol(d.value, unit, locale)}`;
+        if (d.missing) return `<div class="wcol" title="${esc(tip)}"><span class="wbar-miss"></span></div>`;
+        const h = Math.max(8, Math.round((d.value / maxVal) * 100));
+        return `<div class="wcol" title="${esc(tip)}"><span class="wbar${d.isToday ? " today" : ""}" style="height:${h}%"></span></div>`;
+      })
+      .join("");
+    const todayItem = days[days.length - 1];
+    const headVal = todayItem && !todayItem.missing ? this._fmtVol(todayItem.value, unit, locale) : this._tr("unavailable");
+    return `
+      <div class="strip">
+        <div class="strip-head"><span>${esc(this._tr("water_chart_14d"))}</span><strong>${esc(headVal)}</strong></div>
+        <div class="wbars">${cols}</div>
+        <div class="strip-ax"><span>${esc(this._tr("days_ago", { d: 14 }))}</span><span>${esc(this._tr("days_ago", { d: 7 }))}</span><span>${esc(this._tr("today"))}</span></div>
       </div>
     `;
   }
@@ -556,6 +706,8 @@ export class WaterSoftenerBase extends HTMLElement {
         ${this._renderHeader(model, locale, closeBtn)}
         <div class="body">
           ${this._renderTiles(model, locale)}
+          ${this._renderExtendedMetrics(model, locale)}
+          ${this._renderWaterChart(model, locale)}
           ${this._renderTimeline(model, locale)}
           ${this._renderActions(model)}
           ${this._renderRefillDrawer(model)}
@@ -619,7 +771,8 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
 
     const subParts = [];
     if (model.lastRegenDays !== null) subParts.push(`${this._tr("last_regen_short")}: ${formatRelativeDays(this._hass, this._config, model.lastRegenDays)}`);
-    if (model.waterValue !== null) subParts.push(`${fmtNum(model.waterValue, 0, locale)} ${model.waterUnit}`);
+    if (model.waterValue !== null) subParts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
+    else if (model.waterUnavailable) subParts.push(`${this._tr("water_short")}: —`);
     if (model.isOverdue) subParts.push(this._tr("st_regen_overdue"));
 
     const canRefill = !!this._config?.refill_action || model.fields.weight.writable || model.fields.level.writable;

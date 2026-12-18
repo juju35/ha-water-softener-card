@@ -5,7 +5,9 @@ import { clamp, domainOf, num, t, toNum, valid } from "./helpers.js";
 
 export const DAY_MS = 86400000;
 export const HISTORY_DAYS = 30;
+export const WATER_CHART_DAYS = 14;
 export const REGEN_MERGE_MS = 2 * 3600 * 1000;
+export const WATER_PERIODS = new Set(["since_regen", "today", "total"]);
 export const DEFAULT_WARNING_PCT = 30;
 export const DEFAULT_CRITICAL_PCT = 15;
 export const DEFAULT_BAG_SIZE = 25;
@@ -129,6 +131,151 @@ const computeSaltConsumptionRate = (pts, now) => {
   return dropped / spanDays;
 };
 
+export const toCubicMeters = (val, unit = "L") => {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return null;
+  const u = String(unit || "L").trim().toLowerCase();
+  if (u === "m³" || u === "m3") return Number(val);
+  if (u === "l") return Number(val) / 1000;
+  if (u === "gal" || u === "us_gal") return Number(val) * 0.00378541;
+  return null;
+};
+
+const computeSaltDroppedWindow = (pts, startMs, endMs, minSpanDays) => {
+  const nums = pts.filter((p) => p.num !== null && p.ts >= startMs && p.ts <= endMs);
+  if (nums.length < 2) return null;
+  const first = nums[0];
+  const last = nums[nums.length - 1];
+  const spanDays = (last.ts - first.ts) / DAY_MS;
+  if (spanDays < minSpanDays || first.ts - startMs > 5 * DAY_MS || endMs - last.ts > 5 * DAY_MS) return null;
+  let dropped = 0;
+  for (let i = 1; i < nums.length; i++) {
+    if (nums[i].ts - nums[i - 1].ts > 14 * DAY_MS) return null;
+    if (nums[i].num < nums[i - 1].num) dropped += nums[i - 1].num - nums[i].num;
+  }
+  return dropped > 0 ? { dropped, spanDays } : null;
+};
+
+export const computeDailyWaterHistory = (rowsByEntity = {}, config = {}, now = Date.now(), fallbackUnit = "L") => {
+  let entity = null;
+  let mode = null;
+  if (isEntityId(config.water_today)) {
+    entity = config.water_today.trim();
+    mode = "today";
+  } else if (isEntityId(config.water) && (config.water_period === "today" || config.water_period === "total")) {
+    entity = config.water.trim();
+    mode = config.water_period;
+  }
+  if (!entity) return null;
+  const pts = normalizeHistoryRows(rowsByEntity[entity]).filter((p) => p.num !== null);
+  if (!pts.length) return null;
+
+  const todayStart = startOfLocalDay(now);
+  const firstStart = todayStart - (WATER_CHART_DAYS - 1) * DAY_MS;
+  const days = [];
+  let prevTotalPt = pts.filter((p) => p.ts < firstStart && p.ts >= firstStart - 2 * DAY_MS).at(-1) || null;
+
+  for (let i = 0; i < WATER_CHART_DAYS; i++) {
+    const dayStartMs = firstStart + i * DAY_MS;
+    const dayEndMs = dayStartMs + DAY_MS;
+    const dayPts = pts.filter((p) => p.ts >= dayStartMs && p.ts < dayEndMs);
+    if (mode === "today") {
+      // Drop pre-reset carryover samples from yesterday right after midnight.
+      let startIdx = 0;
+      for (let j = 1; j < dayPts.length; j++) {
+        if (dayPts[j].ts - dayStartMs < 2 * 3600000 && dayPts[j].num < dayPts[j - 1].num * 0.5) startIdx = j;
+      }
+      const clean = dayPts.slice(startIdx);
+      if (clean.length) {
+        const val = Math.max(0, Math.round(Math.max(...clean.map((p) => p.num)) * 100) / 100);
+        days.push({ dayStartMs, value: val, missing: false, isToday: i === WATER_CHART_DAYS - 1 });
+      } else {
+        days.push({ dayStartMs, value: null, missing: true, isToday: i === WATER_CHART_DAYS - 1 });
+      }
+    } else {
+      let delta = 0;
+      let prev = prevTotalPt && dayStartMs - prevTotalPt.ts <= 2 * DAY_MS ? prevTotalPt.num : null;
+      let samples = 0;
+      for (const p of dayPts) {
+        if (prev !== null) {
+          if (p.num >= prev) delta += p.num - prev;
+          samples += 1;
+        }
+        prev = p.num;
+      }
+      if (dayPts.length) prevTotalPt = dayPts[dayPts.length - 1];
+      if (dayPts.length && samples > 0) {
+        days.push({ dayStartMs, value: Math.max(0, Math.round(delta * 100) / 100), missing: false, isToday: i === WATER_CHART_DAYS - 1 });
+      } else {
+        days.push({ dayStartMs, value: null, missing: true, isToday: i === WATER_CHART_DAYS - 1 });
+      }
+    }
+  }
+  if (!days.some((d) => !d.missing)) return null;
+  return { days, mode, unit: fallbackUnit };
+};
+
+export const computeSaltPerCubicMeter = ({
+  saltConsumptionField,
+  water30dField,
+  dailyWater,
+  waterUnit,
+  saltKgPts,
+  now,
+}) => {
+  if (saltConsumptionField.entity) {
+    return {
+      configured: true,
+      available: saltConsumptionField.available,
+      value: saltConsumptionField.value,
+      unit: saltConsumptionField.unit || "kg/m³",
+      periodDays: null,
+    };
+  }
+  if (!saltKgPts.length) return null;
+
+  if (water30dField.entity && water30dField.available && water30dField.value > 0) {
+    const volM3 = toCubicMeters(water30dField.value, water30dField.unit || "L");
+    const drop = volM3 > 0 ? computeSaltDroppedWindow(saltKgPts, now - 30 * DAY_MS, now, 25) : null;
+    if (drop) {
+      return {
+        configured: false,
+        available: true,
+        value: Math.round((drop.dropped / volM3) * 100) / 100,
+        unit: "kg/m³",
+        periodDays: 30,
+      };
+    }
+  }
+
+  if (dailyWater?.days?.length) {
+    const streak = [];
+    for (let i = dailyWater.days.length - 1; i >= 0; i--) {
+      if (dailyWater.days[i].missing) {
+        if (streak.length) break;
+        continue;
+      }
+      streak.unshift(dailyWater.days[i]);
+    }
+    if (streak.length >= 7) {
+      const volSum = streak.reduce((acc, d) => acc + d.value, 0);
+      const volM3 = toCubicMeters(volSum, dailyWater.unit || waterUnit);
+      const startMs = streak[0].dayStartMs;
+      const endMs = Math.min(now, streak[streak.length - 1].dayStartMs + DAY_MS);
+      const drop = volM3 > 0 ? computeSaltDroppedWindow(saltKgPts, startMs, endMs, Math.max(6, streak.length - 1)) : null;
+      if (drop) {
+        return {
+          configured: false,
+          available: true,
+          value: Math.round((drop.dropped / volM3) * 100) / 100,
+          unit: "kg/m³",
+          periodDays: streak.length,
+        };
+      }
+    }
+  }
+  return null;
+};
+
 export const analyzeSoftenerHistory = (rowsByEntity = {}, config = {}, { now = Date.now(), isRegenerating = false } = {}) => {
   const powerThreshold = toNum(config.power_threshold) ?? DEFAULT_POWER_THRESHOLD;
   const activePts = isEntityId(config.regeneration_active) ? normalizeHistoryRows(rowsByEntity[config.regeneration_active.trim()]) : [];
@@ -205,6 +352,13 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   const activeField = resolveField(hass, config.regeneration_active);
   const overdueField = resolveField(hass, config.regeneration_overdue);
   const waterField = resolveField(hass, config.water);
+  const waterTodayField = resolveField(hass, config.water_today);
+  const water7dField = resolveField(hass, config.water_7d);
+  const water30dField = resolveField(hass, config.water_30d);
+  const hardnessInField = resolveField(hass, config.hardness_in);
+  const hardnessOutField = resolveField(hass, config.hardness_out);
+  const pressureField = resolveField(hass, config.pressure);
+  const saltConsumptionField = resolveField(hass, config.salt_consumption);
   const powerField = resolveField(hass, config.power);
   const lastRegenField = resolveField(hass, config.last_regeneration);
   const avgIntervalField = resolveField(hass, config.avg_interval);
@@ -246,10 +400,35 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   const overdueDaysLimit = toNum(config.overdue_days);
   const isOverdue = isTruthyState(overdueField.raw) || (overdueDaysLimit !== null && lastRegenDays !== null && lastRegenDays > overdueDaysLimit);
 
+  const waterPeriod = WATER_PERIODS.has(config.water_period) ? config.water_period : null;
+  const waterConfigured = !!waterField.entity;
+  const waterUnavailable = waterConfigured && !waterField.available;
   const waterValue = waterField.value;
   const waterUnit = waterField.unit || "L";
+  const saltConfigured = !!(levelField.entity || weightField.entity);
+  const saltUnavailable = saltConfigured && pct === null && saltKg === null;
   const regenCount = regensField.value !== null ? Math.round(regensField.value) : hist.regen30dCount > 0 ? hist.regen30dCount : null;
   const regenCountIs30d = regensField.value === null && regenCount !== null;
+
+  const waterChartUnit = waterTodayField.entity ? waterTodayField.unit || waterUnit : waterUnit;
+  const dailyWater = computeDailyWaterHistory(rowsByEntity || {}, config, now, waterChartUnit);
+
+  const weightHistPts = isEntityId(config.salt_weight) ? normalizeHistoryRows(rowsByEntity?.[config.salt_weight.trim()]).filter((p) => p.num !== null) : [];
+  const levelHistPts = isEntityId(config.salt_level) ? normalizeHistoryRows(rowsByEntity?.[config.salt_level.trim()]).filter((p) => p.num !== null) : [];
+  const saltKgPts = weightHistPts.length
+    ? weightHistPts
+    : toNum(config.capacity_kg) > 0
+      ? levelHistPts.map((p) => ({ ...p, num: (p.num / 100) * Number(config.capacity_kg) }))
+      : [];
+
+  const saltEfficiency = computeSaltPerCubicMeter({
+    saltConsumptionField,
+    water30dField,
+    dailyWater,
+    waterUnit,
+    saltKgPts,
+    now,
+  });
 
   const warningPct = toNum(config.thresholds?.warning ?? config.thresholds?.warning_pct) ?? DEFAULT_WARNING_PCT;
   const criticalPct = toNum(config.thresholds?.critical ?? config.thresholds?.critical_pct) ?? DEFAULT_CRITICAL_PCT;
@@ -258,6 +437,13 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     pct !== null ||
     saltKg !== null ||
     waterValue !== null ||
+    waterTodayField.value !== null ||
+    water7dField.value !== null ||
+    water30dField.value !== null ||
+    hardnessInField.value !== null ||
+    hardnessOutField.value !== null ||
+    pressureField.value !== null ||
+    saltConsumptionField.value !== null ||
     regenCount !== null ||
     powerW !== null ||
     isRegenerating ||
@@ -293,6 +479,8 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     customIcon: typeof config.icon === "string" && config.icon.includes(":") ? config.icon : null,
     pct,
     saltKg,
+    saltConfigured,
+    saltUnavailable,
     bagSize,
     capacityKg,
     autonomyDays,
@@ -302,6 +490,19 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     avgIntervalDays,
     waterValue,
     waterUnit,
+    waterPeriod,
+    waterConfigured,
+    waterUnavailable,
+    waterTotals: {
+      today: waterTodayField,
+      d7: water7dField,
+      d30: water30dField,
+    },
+    dailyWater,
+    hardnessIn: hardnessInField,
+    hardnessOut: hardnessOutField,
+    pressure: pressureField,
+    saltEfficiency,
     regenCount,
     regenCountIs30d,
     powerW,
@@ -315,6 +516,13 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     fields: {
       level: levelField,
       weight: weightField,
+      water: waterField,
+      autonomy: autonomyField,
+      nextRefill: nextRefillField,
+      lastRegen: lastRegenField,
+      regens: regensField,
+      active: activeField,
+      power: powerField,
     },
   };
 };
@@ -337,6 +545,18 @@ export const detectDeviceEntities = (hass, deviceId) => {
 
     if (!found.power && (dc === "power" || unit === "w" || unit === "kw")) {
       found.power = id;
+    } else if (!found.pressure && (dc === "pressure" || unit === "bar" || unit === "psi" || unit === "kpa" || /(pressure|pression)/.test(hay))) {
+      found.pressure = id;
+    } else if (!found.hardness_in && /(hardness|duret[eé]|th)\b/.test(hay) && /(in|raw|entree|entrée|brut)/.test(hay)) {
+      found.hardness_in = id;
+    } else if (!found.hardness_out && /(hardness|duret[eé]|th)\b/.test(hay) && /(out|soft|sortie|adouci)/.test(hay)) {
+      found.hardness_out = id;
+    } else if (!found.water_today && (dc === "water" || unit === "l" || unit === "m³" || unit === "m3") && /(today|daily|jour|aujourd)/.test(hay)) {
+      found.water_today = id;
+    } else if (!found.water_7d && (dc === "water" || unit === "l" || unit === "m³" || unit === "m3") && /(7\s*d|7\s*j|week|semaine)/.test(hay)) {
+      found.water_7d = id;
+    } else if (!found.water_30d && (dc === "water" || unit === "l" || unit === "m³" || unit === "m3") && /(30\s*d|30\s*j|month|mois)/.test(hay)) {
+      found.water_30d = id;
     } else if (!found.water && (dc === "water" || unit === "l" || unit === "m³" || unit === "m3" || /(water|eau)/.test(hay))) {
       found.water = id;
     } else if (!found.regeneration_overdue && dom === "binary_sensor" && /(overdue|retard)/.test(hay)) {
