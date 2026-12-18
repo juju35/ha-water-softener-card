@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-18
+
+### Features
+- **Treated water period & partial data handling**: added `water_period` (`since_regen`, `today`, `total`) to label what `water` measures; when any configured entity (such as a cloud `water` sensor) goes `unavailable`, the card preserves local/Bluetooth salt data and flags the missing tile as `Unavailable` (`—`) without showing `0 L` or stale values (#2).
+- **Optional water totals, quality & salt efficiency**: added optional `water_today`, `water_7d`, `water_30d`, 14-day daily water bar chart (`show_water_chart`), `hardness_in`, `hardness_out`, `pressure`, and `salt_consumption` (`kg/m³`, or auto-derived excluding refills only when measurements are complete and volume is positive); unconfigured sections stay hidden (#2).
+
 ## 1.0.0 - 2026-12-17
 
 ### Features

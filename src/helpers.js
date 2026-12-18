@@ -21,7 +21,11 @@ export const intlLocale = (hass, config) => {
 export const t = (hass, config, key, vars = {}) =>
   String(STRINGS[lang(hass, config)][key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
-export const valid = (s) => !!s && !["unknown", "unavailable", ""].includes(s.state);
+export const valid = (s) => {
+  if (!s) return false;
+  const raw = String(s.state ?? "").trim().toLowerCase();
+  return raw !== "" && raw !== "unknown" && raw !== "unavailable" && raw !== "none";
+};
 
 export const toNum = (v) => {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;

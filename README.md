@@ -32,7 +32,8 @@ The cards work both with your own template sensors **and autonomously** from Hom
 - Two cards: **Water Softener** (`custom:water-softener-card`) and **Water Softener mini** (`custom:water-softener-mini-card`), the mini card opening the full card in place
 - **Illustrated 90 px header**: a resin cylinder with valve head and a brine tank whose crystalline salt bed empties proportionally to the remaining salt level; the scene follows Home Assistant's light and dark themes (`illustration_theme` forces day or night), and tapping the gauge opens Home Assistant's `more-info` dialog for the salt entity
 - **Salt stock & autonomy**: percentage (`%`) and remaining weight (`kg`), autonomy in days and estimated next refill date, highlighted in amber (`warning`, 30 % by default) or red (`critical`, 15 % by default) when low
-- **Regenerations & treated water**: last regeneration relative time (`Today`, `Yesterday`, `2 d ago`), average interval between regenerations, treated water (`L` or `m³`) and regeneration count
+- **Regenerations & treated water**: last regeneration relative time (`Today`, `Yesterday`, `2 d ago`), average interval between regenerations, treated water (`L` or `m³`) with optional period label (`since_regen`, `today`, `total`), regeneration count, and graceful partial-data handling (keeping local/Bluetooth salt stock visible while flagging unavailable cloud metrics without displaying `0 L` or stale values)
+- **Optional water, quality & efficiency metrics** (hidden unless configured): pre-calculated water totals (`water_today`, `water_7d`, `water_30d`), 14-day daily water bar chart, inlet/outlet hardness (`hardness_in`, `hardness_out`), water pressure (`pressure`), and salt consumption (`kg/m³`, excluding refills and shown only when complete with positive volume)
 - **Live state & alerts**: **Regenerating** animation (flowing droplets in the resin column and pulsing valve indicator driven by `regeneration_active` or smart-plug `power` above `power_threshold`), **Regen overdue**, **Low salt** and **Salt critical**
 - **30-day regeneration strip**: dot-matrix timeline showing every regeneration day over the past 30 days
 - **Autonomous history mode**: leave `autonomy`, `next_refill`, `last_regeneration` and `avg_interval` unset — the cards derive them directly from Home Assistant history
@@ -137,6 +138,15 @@ thresholds:
 | `avg_interval` | Auto from history | Both: optional explicit average interval between regenerations (days) |
 | `overdue_days` | — | Both: mark regeneration overdue if last regeneration exceeds this many days |
 | `water` | — | Both: treated water sensor (`L` or `m³`) |
+| `water_period` | — | Both: period represented by `water` (`since_regen`, `today`, or `total` cumulative index) |
+| `water_today` | — | Both: optional pre-calculated treated water today sensor |
+| `water_7d` | — | Both: optional pre-calculated treated water over 7 days sensor |
+| `water_30d` | — | Both: optional pre-calculated treated water over 30 days sensor |
+| `show_water_chart` | `true` | Both: show the 14-day daily water bar chart when `water_today` or `water_period: today`/`total` has history |
+| `hardness_in` | — | Both: optional inlet water hardness sensor (displayed with its unit) |
+| `hardness_out` | — | Both: optional outlet water hardness sensor (displayed with its unit) |
+| `pressure` | — | Both: optional water pressure sensor (displayed with its unit) |
+| `salt_consumption` | Auto when complete | Both: optional explicit salt consumption sensor (`kg/m³`); otherwise derived from complete salt & volume data excluding refills |
 | `power` | — | Both: smart plug power sensor (W) to detect regenerations and drive the animation |
 | `power_threshold` | `5` | Both: power threshold (W) above which a smart-plug cycle counts as regenerating |
 | `refill_action` | Update helpers directly | Both: action or script/button called on refill (`{ action: script.softener_refill }`; scripts receive `kg` and `bags` variables) |

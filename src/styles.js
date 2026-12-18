@@ -143,10 +143,22 @@ export const STYLE = `
   .tile.clickable { cursor: pointer; }
   .tile.clickable:hover { background: color-mix(in srgb, var(--ws-accent) 7%, var(--ws-tile)); }
   .tile.hl { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+  .tile.na .val { color: var(--secondary-text-color); }
+  .tile.na .note { color: color-mix(in srgb, var(--ws-warn) 78%, var(--primary-text-color)); }
   .tile .lbl { font-size: 11px; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile.hl .lbl { color: var(--ink, color-mix(in srgb, var(--c) 72%, var(--primary-text-color))); }
   .tile .val { font-size: 18px; font-weight: 700; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .note { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Optional water totals & quality metrics */
+  .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr)); gap: 8px; }
+  .sub-grid .tile { padding: 8px 10px; }
+  .sub-grid .tile .val { font-size: 15px; line-height: 19px; }
+  .wbars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; align-items: end; height: 34px; }
+  .wcol { height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+  .wbar { width: 100%; max-width: 12px; min-height: 3px; border-radius: 3px 3px 1px 1px; background: var(--ws-accent); opacity: .75; }
+  .wbar.today { opacity: 1; background: var(--ws-regen); }
+  .wbar-miss { width: 100%; max-width: 10px; height: 4px; border-radius: 2px; border: 1px dashed var(--secondary-text-color); opacity: .55; box-sizing: border-box; }
 
   /* 30-day regeneration dot-strip timeline */
   .strip { padding: 10px 12px; border-radius: 10px; background: var(--ws-tile); }
