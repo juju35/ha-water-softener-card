@@ -30,10 +30,10 @@ export const states = {
   "sensor.softener_plug_power_active": st(22.4, { friendly_name: "Plug power", unit_of_measurement: "W" }),
   "script.softener_refill": st("off"),
   // Water filters beside the softener, and the reverse osmosis unit.
-  "sensor.sediment_filter_litres": st(1840, { friendly_name: "Sediment filter litres", unit_of_measurement: "L" }),
+  "sensor.sediment_filter_litres": st(1760, { friendly_name: "Sediment filter litres", unit_of_measurement: "L" }),
   "input_datetime.sediment_filter_installed": st("2025-12-01", { friendly_name: "Sediment filter fitted", has_date: true, has_time: false, year: 2025, month: 12, day: 1 }),
-  "input_datetime.carbon_filter_installed": st("2025-11-10", { friendly_name: "Carbon block fitted", has_date: true, has_time: false, year: 2025, month: 11, day: 10 }),
-  "sensor.ro_produced_week": st(182, { friendly_name: "RO water this week", unit_of_measurement: "L" }),
+  "input_datetime.carbon_filter_installed": st("2025-11-11", { friendly_name: "Carbon block fitted", has_date: true, has_time: false, year: 2025, month: 11, day: 11 }),
+  "sensor.ro_produced_week": st(182, { friendly_name: "RO water this week", unit_of_measurement: "L", meter_period: "weekly" }),
   "sensor.ro_tds_in": st(310, { friendly_name: "TDS in", unit_of_measurement: "ppm" }),
   "sensor.ro_tds_out": st(12, { friendly_name: "TDS out", unit_of_measurement: "ppm" }),
 };
@@ -93,10 +93,10 @@ export const regenConfig = {
 export const filtersConfig = {
   ...baseConfig,
   filters: [
-    { type: "sediment", capacity_l: 2000, flow: "sensor.sediment_filter_litres", months: 6, installed: "input_datetime.sediment_filter_installed" },
+    { type: "sediment", name: "Sediment filter · 5 µm", capacity_l: 2000, flow: "sensor.sediment_filter_litres", months: 6, installed: "input_datetime.sediment_filter_installed" },
     { type: "carbon", months: 6, installed: "input_datetime.carbon_filter_installed" },
-    { type: "membrane", months: 24, installed: "2025-06-01" },
-    { type: "remineralizer", months: 12, installed: "2025-08-20" },
+    { type: "membrane", months: 24, installed: "2025-09-10" },
+    { type: "remineralizer", months: 12, installed: "2025-09-29" },
   ],
   ro_produced: "sensor.ro_produced_week",
   tds_in: "sensor.ro_tds_in",

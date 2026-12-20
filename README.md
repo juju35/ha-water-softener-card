@@ -35,7 +35,7 @@ The cards work both with your own template sensors **and autonomously** from Hom
 - **Regenerations & treated water**: last regeneration relative time (`Today`, `Yesterday`, `2 d ago`), average interval between regenerations, treated water (`L` or `m³`) with optional period label (`since_regen`, `today`, `total`), regeneration count, and graceful partial-data handling (keeping local/Bluetooth salt stock visible while flagging unavailable cloud metrics without displaying `0 L` or stale values)
 - **Optional water, quality & efficiency metrics** (hidden unless configured): pre-calculated water totals (`water_today`, `water_7d`, `water_30d`), 14-day daily water bar chart, inlet/outlet hardness (`hardness_in`, `hardness_out`), water pressure (`pressure`), and salt consumption (`kg/m³`, excluding refills and shown only when complete with positive volume)
 - **Live state & alerts**: **Regenerating** animation (flowing droplets in the resin column and pulsing valve indicator driven by `regeneration_active` or smart-plug `power` above `power_threshold`), **Regen overdue**, **Low salt** and **Salt critical**
-- **Water filters and reverse osmosis** (hidden unless configured): the cartridges beside the softener (`filters`, YAML only) ranked by the life they have left — from the litres they filtered against their capacity and from the date they were fitted, whichever ends first — with the estimated date to change each one, a red banner when one is due, and a **filter changed** button; and the reverse osmosis unit's water produced, TDS before and after and the share removed (`ro_produced`, `tds_in`, `tds_out`)
+- **Water filters and reverse osmosis** (hidden unless configured): the cartridges beside the softener (`filters`, YAML only) ranked by the life they have left — from the litres they filtered against their capacity and from the date they were fitted, whichever ends first — with the estimated date to change each one, the cartridges drawn beside the softener in the header (the one to change in red, the reverse osmosis reservoir too), a red banner and a « Change 1 filter » pill when one is due, and a **filter changed** button that also zeroes a resettable flow meter; and the reverse osmosis unit's water produced, TDS before and after and the share removed (`ro_produced`, `tds_in`, `tds_out`)
 - **30-day regeneration strip**: dot-matrix timeline showing every regeneration day over the past 30 days
 - **Autonomous history mode**: leave `autonomy`, `next_refill`, `last_regeneration` and `avg_interval` unset — the cards derive them directly from Home Assistant history
 - **One-tap "I refilled" action**: opens an inline kg/bag selector (`+1 bag`, `+2 bags`, `- / + 5 kg`) and calls a configurable `refill_action` script/button (passing `kg` and `bags` variables) or updates `salt_weight` / `salt_level` `input_number` directly with a 5-second **Undo** bar
@@ -52,6 +52,7 @@ The cards work with any standard Home Assistant entities, helpers and smart plug
 | [Script](https://www.home-assistant.io/integrations/script/) / [Input button](https://www.home-assistant.io/integrations/input_button/) / [Button](https://www.home-assistant.io/integrations/button/) (built in) | Optional `refill_action` called when confirming a salt refill (receives `kg` and `bags` variables for scripts), and each water filter's `action` (scripts receive `filter`) |
 | [Sensor](https://www.home-assistant.io/integrations/sensor/) / [Binary sensor](https://www.home-assistant.io/integrations/binary_sensor/) / [Counter](https://www.home-assistant.io/integrations/counter/) (built in) | Smart-plug `power` (valve motor detection), `water`, `salt_level`, `autonomy`, `next_refill`, `regenerations`, `regeneration_active`, `regeneration_overdue` |
 | [Input datetime](https://www.home-assistant.io/integrations/input_datetime/) (built in) | Optional fitting date of each water filter (`filters[].installed`), set to today by **filter changed** |
+| [Counter](https://www.home-assistant.io/integrations/counter/) / [Utility meter](https://www.home-assistant.io/integrations/utility_meter/) (built in) | Optional litres filtered by each water filter (`filters[].flow`), reset to zero by **filter changed** |
 | [History](https://www.home-assistant.io/integrations/history/) / [Recorder](https://www.home-assistant.io/integrations/recorder/) (built in) | 30-day history of `regeneration_active`, `regenerations`, `power` and `salt_weight` / `salt_level` for the 30-day strip, average interval and autonomous autonomy |
 
 ## Prerequisites
@@ -189,14 +190,14 @@ filters:
 | `type` | `sediment`, `carbon`, `membrane`, `remineralizer`, `uv` or `other`: its icon and default name |
 | `name` | Its name (default: from its type) |
 | `capacity_l` | The litres it filters before it must be changed |
-| `flow` | A sensor or number: the litres it filtered since it was fitted (`L`, `m³` or `gal`) |
+| `flow` | A sensor, counter or number: the litres it filtered since it was fitted (`L`, `m³` or `gal`); a `counter` or a `utility_meter` sensor is reset to zero by **filter changed** |
 | `months` | Its lifetime in months |
 | `installed` | The day it was fitted: `"YYYY-MM-DD"`, an `input_datetime` or a date sensor (read in Home Assistant's time zone) |
 | `life` | A sensor of the life left in %, used instead of the above |
 | `action` | Run by **filter changed**: a `button` / `input_button` (pressed) or a `script` (run with the `filter` variable, its name) |
 | `icon` | A custom MDI icon |
 
-A filter is **to change** (red, and the banner at the top of the card) at 10 % of life or less, or once its date is reached; **soon** (amber) at 25 % or less, or within 30 days. **Filter changed** shows for the first filter due or soon: it runs its `action`, or else sets its `installed` `input_datetime` to today.
+A filter is **to change** (red, the banner at the top of the card, its cartridge red in the header and « Change 1 filter » in the header pill while the softener itself is fine) at 15 % of life or less, or once its date is reached; **soon** (amber, with its estimated date) at 50 % or less, or within 30 days. **Filter changed** shows for the first filter due or soon: when its `flow` is a `counter` (`counter.reset`) or a `utility_meter` sensor (`utility_meter.reset`), it goes back to zero; any other flow sensor is left as it is. Then the button runs its `action`, or else sets its `installed` `input_datetime` to today. The header draws one cartridge per filter (up to 4) and the reverse osmosis reservoir when one of `ro_produced`, `tds_in`, `tds_out` is set; on cards narrower than 400 px the scene fades behind the title. The water produced shows its utility meter cycle (« this week ») when it has one.
 
 ### Water Softener mini
 
