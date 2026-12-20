@@ -1,12 +1,14 @@
 // ---------------------------------------------------------------------------
 // Cards: WaterSoftenerCard and WaterSoftenerMiniCard
 // ---------------------------------------------------------------------------
-import { ringGaugeSvg, softenerArtSvg } from "./artwork.js";
+import { ringGaugeSvg, softenerArtSvg, softenerArtWidth } from "./artwork.js";
 import { ICONS, wsPlacePill } from "./core.js";
 import {
   computeFilters,
   computeRo,
-  filterName,
+  filterDueTitle,
+  filterShortName,
+  filtersDueCount,
   filterWatchedIds,
   renderFilterAction,
   renderFilterBanner,
@@ -281,7 +283,8 @@ export class WaterSoftenerBase extends HTMLElement {
   _filterChanged(index) {
     const f = this._filters().find((x) => x.index === index);
     if (!f || !this._hass?.callService) return;
-    const name = filterName(f, (k, v) => this._tr(k, v));
+    const name = filterShortName(f, (k, v) => this._tr(k, v));
+    this._resetFilterFlow(f);
     if (f.action) {
       const dom = domainOf(f.action);
       if (dom === "button" || dom === "input_button") this._hass.callService(dom, "press", { entity_id: f.action });
@@ -292,6 +295,24 @@ export class WaterSoftenerBase extends HTMLElement {
       const day = new Date(wsToday(Date.now(), this._hass?.config?.time_zone)).toISOString().slice(0, 10);
       this._hass.callService("input_datetime", "set_datetime", { entity_id: f.installedEntity, date: day });
     }
+  }
+
+  // A resettable flow meter goes back to zero with the change: a counter (counter.reset) or a utility meter
+  // (utility_meter.reset); any other sensor is left alone and its count since the fitting day is the user's to keep.
+  _resetFilterFlow(f) {
+    const id = f.flowEntity;
+    if (!id) return;
+    const dom = domainOf(id);
+    if (dom === "counter") this._hass.callService("counter", "reset", { entity_id: id });
+    else if (dom === "sensor" && this._hass.states?.[id]?.attributes?.meter_period !== undefined)
+      this._hass.callService("utility_meter", "reset", { entity_id: id });
+  }
+
+  // The header pill tells a filter to change when the softener itself is fine (the rest of the card keeps its colours).
+  _withFilterStatus(model) {
+    const n = filtersDueCount(this._filters());
+    if (!n || (model.status !== "ok" && model.status !== "no_data")) return model;
+    return { ...model, pillLevel: "warn", statusText: this._tr(n === 1 ? "filter_pill_one" : "filter_pill_many", { n: fmtNum(n, 0, intlLocale(this._hass, this._config)) }) };
   }
 
   _filters() {
@@ -457,17 +478,20 @@ export class WaterSoftenerBase extends HTMLElement {
     const sub = parts.length ? parts.join(" · ") : this._tr("st_no_data");
     const entityAttr = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0" title="${esc(this._tr("tap_more_info"))}"` : "";
     const animate = this._config?.animations !== false;
+    const filters = this._filters();
+    const ro = !!computeRo(this._hass, this._config);
+    const artW = softenerArtWidth(filters, ro);
 
     return `
-      <div class="hdr${night}${closeBtn ? " has-btn" : ""}">
-        <div class="scene${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${softenerArtSvg(model, { animate })}</div>
+      <div class="hdr${night}${closeBtn ? " has-btn" : ""}${artW > 114 ? " wide-art" : ""}" style="--ws-art:${artW}px">
+        <div class="scene${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${softenerArtSvg(model, { animate, filters, ro })}</div>
         <div class="ground"></div>
         <div class="head">
           <div class="badge-icon${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${this._badgeIconHtml(model)}</div>
           <div class="titles">
             <div class="trow">
               <div class="name">${esc(model.title)}</div>
-              <div class="pill" data-rc-keep="data-wrap data-dot">
+              <div class="pill${model.pillLevel ? ` ${model.pillLevel}` : ""}" data-rc-keep="data-wrap data-dot">
                 <span class="dot"></span>
                 <span class="ink">${esc(model.statusText)}</span>
               </div>
@@ -573,9 +597,9 @@ export class WaterSoftenerBase extends HTMLElement {
     `;
   }
 
-  _renderMiniTile({ label, value, note, entity, unavailable = false }) {
+  _renderMiniTile({ label, value, note, entity, unavailable = false, good = false }) {
     return `
-      <div class="tile${unavailable ? " na" : ""}${entity ? " clickable" : ""}"${this._moreInfoAttr(entity)}>
+      <div class="tile${unavailable ? " na" : ""}${good ? " good" : ""}${entity ? " clickable" : ""}"${this._moreInfoAttr(entity)}>
         <div class="lbl">${esc(label)}</div>
         <div class="val">${esc(value)}</div>
         ${note ? `<div class="note">${esc(note)}</div>` : ""}
@@ -797,7 +821,7 @@ export class WaterSoftenerBase extends HTMLElement {
     this._maybeFetchHistory();
     const locale = intlLocale(this._hass, this._config);
     const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
-    this._applyHtml(this._view(model, locale));
+    this._applyHtml(this._view(this._withFilterStatus(model), locale));
   }
 }
 
@@ -845,7 +869,7 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
     else if (model.waterUnavailable) subParts.push(`${this._tr("water_short")}: —`);
     if (model.isOverdue) subParts.push(this._tr("st_regen_overdue"));
     const dueFilter = this._filters().find((f) => f.level === "due");
-    if (dueFilter) subParts.unshift(this._tr("filter_to_change", { name: filterName(dueFilter, (k, v) => this._tr(k, v)) }));
+    if (dueFilter) subParts.unshift(filterDueTitle(dueFilter, (k, v) => this._tr(k, v)));
 
     const canRefill = !!this._config?.refill_action || model.fields.weight.writable || model.fields.level.writable;
     const showZoom = this._config?.zoom !== false;

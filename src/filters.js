@@ -9,17 +9,17 @@ import { DAY_MS, isEntityId } from "./softener-math.js";
 
 export const FILTER_TYPES = ["sediment", "carbon", "membrane", "remineralizer", "uv", "other"];
 export const FILTER_ICONS = {
-  sediment: "M3,2H21V4L14,11V19L10,22V11L3,4V2Z",
-  carbon: "M3,2H21V4L14,11V19L10,22V11L3,4V2M6,4L11,9H13L18,4H6Z",
-  membrane: "M12,3.25C12,3.25 6,10 6,14C6,17.32 8.69,20 12,20A6,6 0 0,0 18,14C18,10 12,3.25 12,3.25M14.47,9.97L15.53,11.03L9.53,17.03L8.47,15.97M9.75,10A1.25,1.25 0 0,1 11,11.25A1.25,1.25 0 0,1 9.75,12.5A1.25,1.25 0 0,1 8.5,11.25A1.25,1.25 0 0,1 9.75,10M14.25,14.5A1.25,1.25 0 0,1 15.5,15.75A1.25,1.25 0 0,1 14.25,17A1.25,1.25 0 0,1 13,15.75A1.25,1.25 0 0,1 14.25,14.5Z",
-  remineralizer: "M12,3.25C12,3.25 6,10 6,14C6,17.32 8.69,20 12,20A6,6 0 0,0 18,14C18,10 12,3.25 12,3.25M13,15H11V13H9V11H11V9H13V11H15V13H13V15Z",
+  sediment: "M14,12V19.88C14.04,20.18 13.94,20.5 13.71,20.71C13.32,21.1 12.69,21.1 12.3,20.71L10.29,18.7C10.06,18.47 9.96,18.16 10,17.87V12H9.97L4.21,4.62C3.87,4.19 3.95,3.56 4.38,3.22C4.57,3.08 4.78,3 5,3V3H19V3C19.22,3 19.43,3.08 19.62,3.22C20.05,3.56 20.13,4.19 19.79,4.62L14.03,12H14Z",
+  carbon: "M15,19.88C15.04,20.18 14.94,20.5 14.71,20.71C14.32,21.1 13.69,21.1 13.3,20.71L9.29,16.7C9.06,16.47 8.96,16.16 9,15.87V10.75L4.21,4.62C3.87,4.19 3.95,3.56 4.38,3.22C4.57,3.08 4.78,3 5,3V3H19V3C19.22,3 19.43,3.08 19.62,3.22C20.05,3.56 20.13,4.19 19.79,4.62L15,10.75V19.88M7.04,5L11,10.06V15.58L13,17.58V10.05L16.96,5H7.04Z",
+  membrane: "M21.75 16.25L17 21L14.25 18L15.41 16.84L17 18.43L20.59 14.84L21.75 16.25M17.62 12C16.31 8.1 12 3.25 12 3.25S6 10 6 14C6 17.31 8.69 20 12 20H12.34C12.12 19.36 12 18.7 12 18C12 14.82 14.5 12.22 17.62 12Z",
+  remineralizer: "M12 18C12 18.7 12.12 19.36 12.34 20C12.23 20 12.12 20 12 20C8.69 20 6 17.31 6 14C6 10 12 3.25 12 3.25S16.31 8.1 17.62 12C16.93 12.06 16.28 12.22 15.67 12.47C15 10.68 13.5 8.33 12 6.39C10 8.96 8 12.23 8 14C8 16.21 9.79 18 12 18M19 17V14H17V17H14V19H17V22H19V19H22V17H19Z",
   uv: "M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z",
-  other: "M3,2H21V4L14,11V19L10,22V11L3,4V2Z",
+  other: "M14,12V19.88C14.04,20.18 13.94,20.5 13.71,20.71C13.32,21.1 12.69,21.1 12.3,20.71L10.29,18.7C10.06,18.47 9.96,18.16 10,17.87V12H9.97L4.21,4.62C3.87,4.19 3.95,3.56 4.38,3.22C4.57,3.08 4.78,3 5,3V3H19V3C19.22,3 19.43,3.08 19.62,3.22C20.05,3.56 20.13,4.19 19.79,4.62L14.03,12H14Z",
 };
 export const MONTH_DAYS = 30.44;
 // Below these, a filter is to change (red) or will be soon (amber): life left, and days left.
-export const FILTER_DUE = { life: 0.1, days: 0 };
-export const FILTER_SOON = { life: 0.25, days: 30 };
+export const FILTER_DUE = { life: 0.15, days: 0 };
+export const FILTER_SOON = { life: 0.5, days: 30 };
 
 // Today's calendar day in `tz` (Home Assistant's zone), as the UTC midnight of that date.
 export const wsToday = (now, tz) => {
@@ -102,6 +102,7 @@ export const computeFilter = (hass, raw, index, { now = Date.now(), tz } = {}) =
     type,
     name: f.name || null,
     icon: f.icon || null,
+    flowEntity: isEntityId(f.flow) ? f.flow.trim() : null,
     cap,
     used,
     months,
@@ -130,7 +131,11 @@ export const computeFilters = (hass, config = {}, opts = {}) => {
 export const computeRo = (hass, config = {}) => {
   const ids = ["ro_produced", "tds_in", "tds_out"].map((k) => (isEntityId(config[k]) ? config[k].trim() : null));
   if (!ids.some(Boolean)) return null;
-  const read = (id) => (id ? { entity: id, value: num(hass?.states?.[id]), unit: hass?.states?.[id]?.attributes?.unit_of_measurement || "" } : null);
+  const read = (id) => {
+    if (!id) return null;
+    const a = hass?.states?.[id]?.attributes || {};
+    return { entity: id, value: num(hass?.states?.[id]), unit: a.unit_of_measurement || "", period: a.meter_period || null };
+  };
   const [produced, tdsIn, tdsOut] = ids.map(read);
   const removed = tdsIn?.value > 0 && tdsOut?.value !== null && tdsOut?.value !== undefined ? Math.max(0, Math.min(100, (1 - tdsOut.value / tdsIn.value) * 100)) : null;
   return { produced, tdsIn, tdsOut, removed };
@@ -147,15 +152,17 @@ export const filterWatchedIds = (config = {}) => [
 // Rendering (tr: the card's translation function; fmt: { num, date, vol })
 // ---------------------------------------------------------------------------
 export const filterName = (f, tr) => f.name || tr(`filter_${f.type}`);
+// The short name used in the banner's sub-line and on the button: the type's own name, or the given name for "other".
+export const filterShortName = (f, tr) => (f.type === "other" ? f.name || tr("filter_other") : tr(`filter_${f.type}`));
 const FILTER_LEVEL_CLASS = { due: "crit", soon: "warn", ok: "ok", none: "no_data" };
 
 export const filterDetail = (f, tr, fmt) => {
   const parts = [];
-  if (f.used !== null && f.cap > 0) parts.push(tr("filter_used", { used: fmt.vol(f.used), cap: fmt.vol(f.cap) }));
+  if (f.used !== null && f.cap > 0) parts.push(tr("filter_used", { used: fmt.num(f.used), cap: fmt.vol(f.cap) }));
   if (f.level === "due") parts.push(tr("filter_change_now"));
   else if (f.daysLeft !== null) {
-    const left = f.daysLeft >= 60 ? tr("filter_months_left", { n: fmt.num(Math.round(f.daysLeft / MONTH_DAYS)) }) : tr("filter_days_left", { n: fmt.num(f.daysLeft) });
-    parts.push(`${left} · ${fmt.date(f.end)}`);
+    parts.push(f.daysLeft >= 60 ? tr("filter_months_left", { n: fmt.num(Math.round(f.daysLeft / MONTH_DAYS)) }) : tr("filter_days_left", { n: fmt.num(f.daysLeft) }));
+    if (f.level === "soon" && f.end !== null) parts.push(fmt.date(f.end));
   } else if (f.installed !== null) parts.push(tr("filter_fitted", { date: fmt.date(f.installed) }));
   return parts.join(" · ") || "—";
 };
@@ -174,34 +181,53 @@ const filterRowHtml = (f, tr, fmt, icon) => {
     </div>`;
 };
 
+// "Change the sediment filter": one sentence per type (for the grammar of each language), the name for "other".
+export const filterDueTitle = (f, tr) => (f.type === "other" ? tr("filter_to_change", { name: filterShortName(f, tr) }) : tr(`filter_due_${f.type}`));
+
+export const filtersDueCount = (filters) => filters.filter((f) => f.level === "due").length;
+
 export const renderFilterBanner = (filters, tr, fmt, icon) => {
   const due = filters.find((f) => f.level === "due");
   if (!due) return "";
-  const others = filters.filter((f) => f !== due && f.level === "due").length;
-  const sub = [due.used !== null && due.cap > 0 ? tr("filter_used", { used: fmt.vol(due.used), cap: fmt.vol(due.cap) }) : due.installed !== null ? tr("filter_fitted", { date: fmt.date(due.installed) }) : null, others ? tr("filter_others_due", { n: others }) : null]
+  const others = filtersDueCount(filters) - 1;
+  const title = filterDueTitle(due, tr);
+  const sub = [
+    due.used !== null && due.cap > 0
+      ? tr("filter_banner_used", { used: fmt.vol(due.used), cap: fmt.num(due.cap) })
+      : due.installed !== null
+        ? tr("filter_fitted", { date: fmt.date(due.installed) })
+        : null,
+    others > 0 ? tr("filter_others_due", { n: fmt.num(others) }) : filters.length > 1 ? tr("filter_others_follow") : null,
+  ]
     .filter(Boolean)
     .join(" · ");
   return `
     <div class="fbanner" role="status">
       <span class="fpas">${icon(FILTER_ICONS[due.type])}</span>
-      <div><div class="fbt">${esc(tr("filter_to_change", { name: filterName(due, tr) }))}</div>${sub ? `<div class="fbs">${esc(sub)}</div>` : ""}</div>
+      <div><div class="fbt">${esc(title)}</div>${sub ? `<div class="fbs">${esc(sub)}</div>` : ""}</div>
     </div>`;
 };
 
 export const renderFilters = (filters, tr, fmt, icon) => {
   if (!filters.length) return "";
   return `
-    <div class="strip fsec">
-      <div class="strip-head"><span>${esc(tr("filters_title"))}</span><span>${esc(tr("filters_by_life"))}</span></div>
+    <div class="fsec">
+      <div class="fhead"><span class="fsect">${esc(tr("filters_title"))}</span><span>${esc(tr("filters_by_life"))}</span></div>
       ${filters.map((f) => filterRowHtml(f, tr, fmt, icon)).join("")}
     </div>`;
 };
+
+// A utility_meter's cycle, shown under the water produced.
+const RO_PERIODS = { daily: "ro_today", weekly: "ro_this_week", monthly: "ro_this_month", yearly: "ro_this_year" };
 
 export const renderRo = (ro, tr, fmt, tile) => {
   if (!ro) return "";
   const v = (x) => (x ? (x.value === null ? "—" : `${fmt.num(x.value)}${x.unit ? ` ${x.unit}` : ""}`) : null);
   const tiles = [];
-  if (ro.produced) tiles.push(tile({ label: tr("ro_produced"), value: v(ro.produced), entity: ro.produced.entity, unavailable: ro.produced.value === null }));
+  if (ro.produced) {
+    const period = RO_PERIODS[ro.produced.period];
+    tiles.push(tile({ label: tr("ro_produced"), value: v(ro.produced), note: period ? tr(period) : "", entity: ro.produced.entity, unavailable: ro.produced.value === null }));
+  }
   if (ro.tdsIn) tiles.push(tile({ label: tr("tds_in"), value: v(ro.tdsIn), entity: ro.tdsIn.entity, unavailable: ro.tdsIn.value === null }));
   if (ro.tdsOut)
     tiles.push(
@@ -209,13 +235,14 @@ export const renderRo = (ro, tr, fmt, tile) => {
         label: tr("tds_out"),
         value: v(ro.tdsOut),
         note: ro.removed !== null ? tr("tds_removed", { p: fmt.num(Math.round(ro.removed)) }) : "",
+        good: ro.removed !== null && ro.removed >= 90,
         entity: ro.tdsOut.entity,
         unavailable: ro.tdsOut.value === null,
       }),
     );
   return `
     <div class="fro">
-      <div class="strip-head"><span>${esc(tr("ro_title"))}</span></div>
+      <div class="fhead"><span class="fsect">${esc(tr("ro_title"))}</span></div>
       <div class="sub-grid">${tiles.join("")}</div>
     </div>`;
 };
@@ -224,5 +251,5 @@ export const renderRo = (ro, tr, fmt, tile) => {
 export const renderFilterAction = (filters, tr, icon, checkPath) => {
   const f = filters.find((x) => (x.level === "due" || x.level === "soon") && (x.action || x.installedEntity));
   if (!f) return "";
-  return `<button class="btn" data-act="filter-changed" data-idx="${f.index}">${icon(checkPath)}${esc(tr("filter_changed", { name: filterName(f, tr) }))}</button>`;
+  return `<button class="btn" data-act="filter-changed" data-idx="${f.index}">${icon(checkPath)}${esc(tr("filter_changed", { name: filterShortName(f, tr) }))}</button>`;
 };
