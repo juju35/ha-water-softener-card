@@ -441,7 +441,7 @@ test("filters: life from litres and from the fitting date, whichever ends first,
     filters.map((f) => [f.type, f.level]),
     [
       ["sediment", "due"],
-      ["carbon", "ok"],
+      ["carbon", "soon"],
       ["uv", "ok"],
       ["other", "none"],
     ],
@@ -495,8 +495,16 @@ test("filters on the card: banner, ranked section, RO tiles, escaped names and t
   card.hass = hass;
   const html = card.shadowRoot.innerHTML;
   assert.match(html, /class="fbanner"/);
-  assert.match(html, /&lt;img src=x onerror=&quot;1&quot;&gt; to change/);
+  assert.match(html, /Change the sediment filter/);
+  assert.match(html, /1,900 L filtered of its 2,000 · the others follow/);
+  assert.match(html, /class="fname">&lt;img src=x onerror=&quot;1&quot;&gt;</);
   assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /class="pill warn"[^>]*>\s*<span class="dot"><\/span>\s*<span class="ink">Change 1 filter</);
+  assert.match(html, /Sediment filter changed/);
+  // The header draws one cartridge per filter, the one to change in the alert colour, and the RO reservoir.
+  assert.equal((html.match(/class="ws-cart /g) || []).length, 2);
+  assert.match(html, /class="ws-cart due"/);
+  assert.match(html, /class="ws-ro"/);
   assert.match(html, /Reverse osmosis/);
   assert.match(html, /12 ppm/);
   assert.ok(html.indexOf("frow crit") < html.indexOf("frow warn"), "the one to change first");
@@ -504,11 +512,59 @@ test("filters on the card: banner, ranked section, RO tiles, escaped names and t
   // Its fitting date set to today; the carbon block's script gets the filter's name.
   card._filterChanged(0);
   assert.deepEqual(plain(calls.pop()), { domain: "input_datetime", service: "set_datetime", data: { entity_id: "input_datetime.sed_fit", date: new Date().toISOString().slice(0, 10) } });
+  assert.equal(calls.length, 0, "a plain flow sensor is not reset");
   card._filterChanged(1);
   assert.deepEqual(plain(calls.pop()), { domain: "script", service: "turn_on", data: { entity_id: "script.carbon_done", variables: { filter: "Carbon block" } } });
   // Without filters nor RO sensors, nothing new shows.
   const plainCard = new WaterSoftenerCard();
   plainCard.setConfig({});
   plainCard.hass = hassOf({});
-  assert.doesNotMatch(plainCard.shadowRoot.innerHTML, /class="(fbanner|strip fsec|fro)"/);
+  assert.doesNotMatch(plainCard.shadowRoot.innerHTML, /class="(fbanner|fsec|fro|ws-cart[^"]*|ws-ro)"/);
+});
+
+test("filter changed: a counter or a utility meter flow goes back to zero, then the fitting date is set", () => {
+  const calls = [];
+  const hass = hassOf(
+    {
+      "counter.sed_l": st(1900),
+      "sensor.carbon_l": st(800, { unit_of_measurement: "L", meter_period: "yearly" }),
+      "input_datetime.sed_fit": st("2025-01-01", { has_date: true }),
+      "input_datetime.carbon_fit": st("2025-01-01", { has_date: true }),
+    },
+    { callService: (domain, service, data) => calls.push({ domain, service, data }), config: { time_zone: "UTC" } },
+  );
+  const card = new WaterSoftenerCard();
+  card.setConfig({
+    filters: [
+      { type: "sediment", capacity_l: 2000, flow: "counter.sed_l", installed: "input_datetime.sed_fit" },
+      { type: "carbon", capacity_l: 1000, flow: "sensor.carbon_l", installed: "input_datetime.carbon_fit" },
+    ],
+  });
+  card.hass = hass;
+  const idx = (type) => card._filters().find((f) => f.type === type).index;
+  card._filterChanged(idx("sediment"));
+  assert.deepEqual(
+    plain(calls.splice(0)).map((c) => [c.domain, c.service, c.data.entity_id]),
+    [
+      ["counter", "reset", "counter.sed_l"],
+      ["input_datetime", "set_datetime", "input_datetime.sed_fit"],
+    ],
+  );
+  card._filterChanged(idx("carbon"));
+  assert.deepEqual(
+    plain(calls.splice(0)).map((c) => [c.domain, c.service, c.data.entity_id]),
+    [
+      ["utility_meter", "reset", "sensor.carbon_l"],
+      ["input_datetime", "set_datetime", "input_datetime.carbon_fit"],
+    ],
+  );
+});
+
+test("header art: the softener alone keeps its size, filters and RO widen it", () => {
+  const art = softenerArtSvg;
+  assert.match(art({ pct: 50 }), /viewBox="0 0 114 68"/);
+  const svg = art({ pct: 50 }, { filters: [{ level: "ok" }, { level: "soon" }, { level: "due" }], ro: true });
+  assert.match(svg, /viewBox="0 0 212 68"/);
+  assert.equal((svg.match(/class="ws-cart /g) || []).length, 3);
+  assert.match(svg, /class="ws-ro"/);
 });
