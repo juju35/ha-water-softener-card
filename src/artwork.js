@@ -4,7 +4,46 @@
 // ---------------------------------------------------------------------------
 import { clamp } from "./helpers.js";
 
-export const softenerArtSvg = (model, { width = 114, height = 68, animate = true } = {}) => {
+// Width of the header scene: the softener, then one cartridge per filter (up to 4) and the reverse osmosis reservoir.
+export const WS_CART_STEP = 20;
+export const softenerArtWidth = (filters = [], ro = false) => {
+  const n = Math.min(filters.length, 4);
+  return 114 + (n ? n * WS_CART_STEP + 2 : 0) + (ro ? 36 : 0);
+};
+
+// Filter cartridges beside the softener (light body, blue head, alert tint when due) and the reverse osmosis
+// reservoir with its faucet.
+const filterCartsSvg = (filters, ro) => {
+  const n = Math.min(filters.length, 4);
+  let x = 112;
+  let out = "";
+  if (n) {
+    out += `<path d="M 106 21 H ${x + n * WS_CART_STEP - 4}" fill="none" stroke="var(--ws-pipe)" stroke-width="2.4" stroke-linecap="round"/>`;
+    for (let i = 0; i < n; i++) {
+      const f = filters[i];
+      const lvl = f.level === "due" ? "due" : f.level === "soon" ? "soon" : "ok";
+      out += `<g class="ws-cart ${lvl}">
+        <rect x="${x}" y="24" width="16" height="40" rx="6" class="ws-cart-body" stroke-width="1.3"/>
+        <rect x="${x - 2}" y="18" width="20" height="7" rx="2" class="ws-cart-head"/>
+      </g>`;
+      x += WS_CART_STEP;
+    }
+    x += 2;
+  }
+  if (ro) {
+    const rx = n ? x : 112;
+    out += `<g class="ws-ro">
+      <rect x="${rx}" y="26" width="22" height="38" rx="11" fill="var(--ws-ro)" stroke="var(--ws-stroke)" stroke-width="1.3"/>
+      <rect x="${rx + 1.5}" y="46" width="19" height="16.5" rx="9" fill="var(--ws-water)" opacity=".8"/>
+      <path d="M ${rx + 26} 30 V 14 H ${rx + 32}" fill="none" stroke="var(--ws-pipe)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${rx + 33}" cy="17.5" r="2.2" fill="var(--ws-water)"/>
+    </g>`;
+  }
+  return out;
+};
+
+export const softenerArtSvg = (model, { width, height = 68, animate = true, filters = [], ro = false } = {}) => {
+  width = width ?? softenerArtWidth(filters, ro);
   const pct = model.pct === null ? 0 : clamp(model.pct, 0, 100);
   const regen = !!(model.isRegenerating && animate);
   // Resin column on the left (x=10..34), brine tank on the right (x=40..104)
@@ -80,6 +119,7 @@ export const softenerArtSvg = (model, { width = 114, height = 68, animate = true
     <line x1="${tankX + tankW - 11}" y1="${tankY + 16}" x2="${tankX + tankW - 5}" y2="${tankY + 16}" stroke="var(--ws-stroke)" stroke-width="1" opacity="0.45"/>
     <line x1="${tankX + tankW - 14}" y1="${tankY + 29}" x2="${tankX + tankW - 5}" y2="${tankY + 29}" stroke="var(--ws-stroke)" stroke-width="1" opacity="0.45"/>
     <line x1="${tankX + tankW - 11}" y1="${tankY + 42}" x2="${tankX + tankW - 5}" y2="${tankY + 42}" stroke="var(--ws-stroke)" stroke-width="1" opacity="0.45"/>
+    ${filterCartsSvg(filters, ro)}
   </svg>`;
 };
 

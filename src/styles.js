@@ -25,6 +25,8 @@ export const STYLE = `
     --ws-salt: #bfdbfe;
     --ws-salt-hi: #f0f9ff;
     --ws-salt-dot: #3b82f6;
+    --ws-cart-head: #2f6fc4;
+    --ws-ro: #e7f1f8;
     display: block;
     min-width: 0;
   }
@@ -57,17 +59,27 @@ export const STYLE = `
     --ws-salt-hi: #e0f2fe;
     --ws-salt-dot: #1d4ed8;
     --ws-halo: rgba(0,0,0,.65);
+    --ws-cart-head: #3b6fb0;
+    --ws-ro: #1e2c3a;
   }
   .hdr .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--ws-floor); }
   .hdr .scene { position: absolute; right: 10px; bottom: 7px; }
   .hdr .scene.clickable { cursor: pointer; }
   .hdr .scene.clickable:hover { filter: brightness(1.04); }
   .hdr .art-svg { display: block; }
-  .hdr .head { position: absolute; left: 14px; top: 10px; right: 132px; display: flex; align-items: flex-start; gap: 12px; min-width: 0; pointer-events: none; }
+  .hdr .ws-cart-body { fill: var(--ws-tank); stroke: var(--ws-stroke); }
+  .hdr .ws-cart-head { fill: var(--ws-cart-head); }
+  .hdr .ws-cart.due .ws-cart-body { fill: color-mix(in srgb, var(--ws-crit) 28%, var(--ws-tank)); stroke: var(--ws-crit); }
+  .hdr .ws-cart.due .ws-cart-head { fill: var(--ws-crit); }
+  .hdr .head { position: absolute; left: 14px; top: 10px; right: calc(var(--ws-art, 114px) + 18px); display: flex; align-items: flex-start; gap: 12px; min-width: 0; pointer-events: none; }
   .hdr.has-btn .scene { right: 50px; }
-  .hdr.has-btn .head { right: 172px; }
+  .hdr.has-btn .head { right: calc(var(--ws-art, 114px) + 58px); }
   .hdr .head > .badge-icon { margin-top: 4px; pointer-events: auto; }
   .hdr .titles { flex: 1 1 auto; padding-top: 4px; }
+  @container ws-card (max-width: 400px) {
+    .hdr.wide-art .scene { opacity: .35; right: -16px; }
+    .hdr.wide-art .head { right: 14px; }
+  }
   @container ws-card (max-width: 280px) {
     .hdr .scene { opacity: .35; right: -16px; }
     .hdr .head { right: 14px; }
@@ -173,6 +185,30 @@ export const STYLE = `
   .day-dot.now { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ws-regen) 40%, transparent); background: var(--ws-regen); transform: scale(1.35); }
   .day-dot.today:not(.hit):not(.now) { background: color-mix(in srgb, var(--primary-text-color) 28%, transparent); }
   .strip-ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--secondary-text-color); margin-top: 6px; }
+
+  /* Water filters and reverse osmosis: a row per filter by life left, the banner of the one to change */
+  .frow { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .frow.clickable { cursor: pointer; }
+  .fpas { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center;
+          color: color-mix(in srgb, var(--c) 80%, var(--primary-text-color)); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .fpas .icon, .fpas ha-icon { width: 16px; height: 16px; --mdc-icon-size: 16px; }
+  .fbody { flex: 1; min-width: 0; }
+  .ftop { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 4px; }
+  .fname { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fpct { font-weight: 700; color: color-mix(in srgb, var(--c) 82%, var(--primary-text-color)); flex: none; }
+  .fbar { height: 6px; border-radius: 3px; background: var(--ws-track); overflow: hidden; }
+  .fbar span { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+  .fnote { font-size: 11px; color: var(--secondary-text-color); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fbanner { --c: var(--ws-crit); display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px;
+             background: color-mix(in srgb, var(--c) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); }
+  .fbanner .fpas { width: 32px; height: 32px; }
+  .fbt { font-size: 13px; font-weight: 600; }
+  .fbs { font-size: 12px; color: color-mix(in srgb, var(--c) 78%, var(--primary-text-color)); }
+  .fhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 2px 8px; font-size: 12px; color: var(--secondary-text-color); }
+  .fsect { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .fsec .frow { padding: 0 2px; }
+  .fsec .frow + .frow { margin-top: 12px; }
+  .tile.good .val { color: color-mix(in srgb, var(--ws-ok) 85%, var(--primary-text-color)); }
 
   /* Actions (ha-* charter: outline pill buttons, never solid fill) */
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

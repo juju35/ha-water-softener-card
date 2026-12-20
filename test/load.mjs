@@ -65,7 +65,7 @@ export const load = () => {
   vm.createContext(sandbox);
   return vm.runInContext(
     `${source}
-    ({ STRINGS, LANGUAGES, computeSoftenerModel, analyzeSoftenerHistory, detectDeviceEntities, softenerArtSvg, ringGaugeSvg,
+    ({ STRINGS, LANGUAGES, computeSoftenerModel, computeFilters, computeRo, analyzeSoftenerHistory, detectDeviceEntities, softenerArtSvg, ringGaugeSvg,
        WaterSoftenerCard: customElements.get("water-softener-card"),
        WaterSoftenerMiniCard: customElements.get("water-softener-mini-card"),
        WaterSoftenerCardEditor: customElements.get("water-softener-card-editor"),

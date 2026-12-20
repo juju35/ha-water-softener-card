@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - 2026-12-20
+
+### Features
+- **Water filters and reverse osmosis**: a `filters` list (YAML only) for the cartridges beside the softener — sediment, carbon, RO membrane, remineraliser, UV or other — each ranked by the life it has left, from the litres it filtered against its `capacity_l` (`flow`) and from the day it was fitted against its lifetime (`installed`, `months`), whichever ends first, or from a `life` sensor, with the estimated day to change it; the cartridges drawn beside the softener in the header (the one to change in red) with the reverse osmosis reservoir; a red banner at the top of the card and a « Change 1 filter » pill when one is due, its name on the mini card, and a **filter changed** button that zeroes its `flow` when it is a `counter` or a `utility_meter`, then runs its `action` or sets its `input_datetime` to today. Optional reverse osmosis tiles: water produced (with its utility meter cycle), TDS before and after and the share removed (`ro_produced`, `tds_in`, `tds_out`, also in the visual editor). Days are counted in Home Assistant's time zone.
+
 ## 1.1.0 - 2026-12-18
 
 ### Features
