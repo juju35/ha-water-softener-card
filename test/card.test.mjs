@@ -6,6 +6,8 @@ const {
   STRINGS,
   LANGUAGES,
   computeSoftenerModel,
+  computeFilters,
+  computeRo,
   analyzeSoftenerHistory,
   detectDeviceEntities,
   softenerArtSvg,
@@ -412,4 +414,101 @@ test("salt efficiency in kg/m³ ignores refills and requires complete data with 
     NOW,
   );
   assert.equal(missModel.saltEfficiency, null);
+});
+
+test("filters: life from litres and from the fitting date, whichever ends first, ranked by life left", () => {
+  const hass = hassOf({
+    "sensor.sed_l": st(1840, { unit_of_measurement: "L" }),
+    "sensor.carbon_m3": st(0.5, { unit_of_measurement: "m³" }),
+    "input_datetime.carbon_fit": st("2025-11-10", { has_date: true, year: 2025, month: 11, day: 10 }),
+    "sensor.uv_life": st(70, { unit_of_measurement: "%" }),
+  });
+  const filters = plain(
+    computeFilters(
+      hass,
+      {
+        filters: [
+          { type: "uv", life: "sensor.uv_life" },
+          { type: "carbon", months: 6, installed: "input_datetime.carbon_fit", capacity_l: 4000, flow: "sensor.carbon_m3" },
+          { type: "sediment", capacity_l: 2000, flow: "sensor.sed_l", months: 6, installed: "2026-01-20" },
+          { name: "Mystery", type: "nope" },
+        ],
+      },
+      { now: NOW, tz: "UTC" },
+    ),
+  );
+  assert.deepEqual(
+    filters.map((f) => [f.type, f.level]),
+    [
+      ["sediment", "due"],
+      ["carbon", "ok"],
+      ["uv", "ok"],
+      ["other", "none"],
+    ],
+  );
+  const [sed, carbon, uv] = filters;
+  assert.ok(Math.abs(sed.life - 0.08) < 1e-9, "by litres: 160 of 2000 L left");
+  // Carbon: 100 days of 6 months by date (0.45), 500 of 4000 L by litres (0.875): the date wins.
+  assert.equal(carbon.used, 500, "m³ read in litres");
+  assert.ok(Math.abs(carbon.life - (1 - 100 / (6 * 30.44))) < 1e-9);
+  assert.equal(new Date(carbon.end).toISOString().slice(0, 10), "2026-05-12");
+  assert.equal(uv.life, 0.7, "a life sensor wins");
+  // 1840 L in 29 days: 160 L left at 63 L/day, about 3 days.
+  assert.equal(sed.daysLeft, 3);
+});
+
+test("filters: the fitting day in Home Assistant's time zone", () => {
+  // 23:30 UTC on 18 Feb is already 19 Feb in Auckland.
+  const late = Date.UTC(2026, 1, 18, 23, 30);
+  const [f] = plain(computeFilters(hassOf({}), { filters: [{ type: "carbon", months: 1, installed: "2026-02-18" }] }, { now: late, tz: "Pacific/Auckland" }));
+  assert.equal(f.daysLeft, 30 - 1);
+});
+
+test("reverse osmosis: produced, TDS before and after, share removed", () => {
+  const hass = hassOf({ "sensor.tds_in": st(310, { unit_of_measurement: "ppm" }), "sensor.tds_out": st(12, { unit_of_measurement: "ppm" }) });
+  const ro = plain(computeRo(hass, { tds_in: "sensor.tds_in", tds_out: "sensor.tds_out" }));
+  assert.equal(ro.produced, null);
+  assert.equal(Math.round(ro.removed), 96);
+  assert.equal(computeRo(hass, {}), null);
+});
+
+test("filters on the card: banner, ranked section, RO tiles, escaped names and the filter changed button", () => {
+  const calls = [];
+  const day = (d) => new Date(Date.now() - d * DAY).toISOString().slice(0, 10);
+  const hass = hassOf(
+    {
+      "sensor.sed_l": st(1900, { unit_of_measurement: "L" }),
+      "input_datetime.sed_fit": st(day(40), { has_date: true }),
+      "script.carbon_done": st("off"),
+      "sensor.tds_out": st(12, { unit_of_measurement: "ppm" }),
+    },
+    { callService: (domain, service, data) => calls.push({ domain, service, data }), config: { time_zone: "UTC" } },
+  );
+  const card = new WaterSoftenerCard();
+  card.setConfig({
+    filters: [
+      { name: '<img src=x onerror="1">', type: "sediment", capacity_l: 2000, flow: "sensor.sed_l", installed: "input_datetime.sed_fit" },
+      { type: "carbon", months: 6, installed: day(150), action: "script.carbon_done" },
+    ],
+    tds_out: "sensor.tds_out",
+  });
+  card.hass = hass;
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /class="fbanner"/);
+  assert.match(html, /&lt;img src=x onerror=&quot;1&quot;&gt; to change/);
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.match(html, /Reverse osmosis/);
+  assert.match(html, /12 ppm/);
+  assert.ok(html.indexOf("frow crit") < html.indexOf("frow warn"), "the one to change first");
+  assert.match(html, /data-act="filter-changed" data-idx="0"/);
+  // Its fitting date set to today; the carbon block's script gets the filter's name.
+  card._filterChanged(0);
+  assert.deepEqual(plain(calls.pop()), { domain: "input_datetime", service: "set_datetime", data: { entity_id: "input_datetime.sed_fit", date: new Date().toISOString().slice(0, 10) } });
+  card._filterChanged(1);
+  assert.deepEqual(plain(calls.pop()), { domain: "script", service: "turn_on", data: { entity_id: "script.carbon_done", variables: { filter: "Carbon block" } } });
+  // Without filters nor RO sensors, nothing new shows.
+  const plainCard = new WaterSoftenerCard();
+  plainCard.setConfig({});
+  plainCard.hass = hassOf({});
+  assert.doesNotMatch(plainCard.shadowRoot.innerHTML, /class="(fbanner|strip fsec|fro)"/);
 });
