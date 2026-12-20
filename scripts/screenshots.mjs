@@ -81,7 +81,7 @@ async function openCard(browser, { file, type, config, theme, width }) {
         states,
         language: "en",
         locale: { language: "en" },
-        config: { currency: "€" },
+        config: { currency: "€", time_zone: "UTC" },
         themes: { darkMode: theme === "dark" },
         callService: () => {},
         callWS: async () => history,
