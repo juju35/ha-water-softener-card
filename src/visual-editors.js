@@ -121,6 +121,9 @@ export class WaterSoftenerEditorBase extends HTMLElement {
           { name: "hardness_out", selector: { entity: NUMBER_OR_SENSOR } },
           { name: "pressure", selector: { entity: NUMBER_OR_SENSOR } },
           { name: "salt_consumption", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "ro_produced", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "tds_in", selector: { entity: NUMBER_OR_SENSOR } },
+          { name: "tds_out", selector: { entity: NUMBER_OR_SENSOR } },
         ],
       },
       {

@@ -6,6 +6,7 @@ import "./core.js";
 import "./helpers.js";
 import "./in-place-redraw.js";
 import "./softener-math.js";
+import "./filters.js";
 import "./artwork.js";
 import "./styles.js";
 import "./cards.js";

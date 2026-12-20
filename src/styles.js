@@ -174,6 +174,27 @@ export const STYLE = `
   .day-dot.today:not(.hit):not(.now) { background: color-mix(in srgb, var(--primary-text-color) 28%, transparent); }
   .strip-ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--secondary-text-color); margin-top: 6px; }
 
+  /* Water filters and reverse osmosis: a row per filter by life left, the banner of the one to change */
+  .frow { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .frow + .frow { border-top: 1px solid color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
+  .frow.clickable { cursor: pointer; }
+  .fpas { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center;
+          color: color-mix(in srgb, var(--c) 80%, var(--primary-text-color)); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .fpas .icon, .fpas ha-icon { width: 16px; height: 16px; --mdc-icon-size: 16px; }
+  .fbody { flex: 1; min-width: 0; }
+  .ftop { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 4px; }
+  .fname { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fpct { font-weight: 700; color: color-mix(in srgb, var(--c) 82%, var(--primary-text-color)); flex: none; }
+  .fbar { height: 6px; border-radius: 3px; background: var(--ws-track); overflow: hidden; }
+  .fbar span { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+  .fnote { font-size: 11px; color: var(--secondary-text-color); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fbanner { --c: var(--ws-crit); display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px;
+             background: color-mix(in srgb, var(--c) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); }
+  .fbanner .fpas { width: 32px; height: 32px; }
+  .fbt { font-size: 13px; font-weight: 700; }
+  .fbs { font-size: 12px; color: color-mix(in srgb, var(--c) 78%, var(--primary-text-color)); }
+  .fro .strip-head { margin: 2px 2px 6px; }
+
   /* Actions (ha-* charter: outline pill buttons, never solid fill) */
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .btn {
