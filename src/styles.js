@@ -12,8 +12,9 @@ export const STYLE = `
     --ws-idle: var(--secondary-text-color, #9e9e9e);
     --ws-tile: var(--secondary-background-color, rgba(127,127,127,.08));
     --ws-track: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
-    --ws-wall: #e9f2f8;
-    --ws-wall-b: #d8e7f1;
+    --ws-wall: #e3eff7;
+    --ws-wall-b: #c0d8e8;
+    --ws-grout: rgba(255,255,255,.6);
     --ws-floor: #9fb8c9;
     --ws-tank: #f6fafd;
     --ws-valve: #475569;
@@ -45,8 +46,9 @@ export const STYLE = `
   /* Illustrated 90 px header (Option A) */
   .hdr { position: relative; height: 90px; overflow: hidden; background: linear-gradient(180deg, var(--ws-wall) 0%, var(--ws-wall-b) 100%); }
   .hdr.night {
-    --ws-wall: #1a232d;
-    --ws-wall-b: #131a22;
+    --ws-wall: #1f3040;
+    --ws-wall-b: #2c4457;
+    --ws-grout: rgba(0,0,0,.16);
     --ws-floor: #2c3c4c;
     --ws-tank: #222d38;
     --ws-valve: #334155;
@@ -62,6 +64,13 @@ export const STYLE = `
     --ws-cart-head: #3b6fb0;
     --ws-ro: #1e2c3a;
   }
+  /* The wall tiles, then the basement, which fades in right of the text (see fitScene) */
+  .hdr::before { content: ""; position: absolute; inset: 0 0 7px 0; pointer-events: none;
+                 background: repeating-linear-gradient(90deg, transparent 0 17px, var(--ws-grout) 17px 18px), repeating-linear-gradient(180deg, transparent 0 11px, var(--ws-grout) 11px 12px);
+                 -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 45%); mask-image: linear-gradient(90deg, transparent 0, #000 45%); }
+  .hdr .bg { position: absolute; left: 0; top: 0; width: 100%; height: 83px;
+             -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px)); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px)); }
+  .hdr.has-btn .bg { left: -40px; }
   .hdr .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--ws-floor); }
   .hdr .scene { position: absolute; right: 10px; bottom: 7px; }
   .hdr .scene.clickable { cursor: pointer; }
@@ -77,10 +86,12 @@ export const STYLE = `
   .hdr .head > .badge-icon { margin-top: 4px; pointer-events: auto; }
   .hdr .titles { flex: 1 1 auto; padding-top: 4px; }
   @container ws-card (max-width: 400px) {
+    .hdr.wide-art .bg { display: none; }
     .hdr.wide-art .scene { opacity: .35; right: -16px; }
     .hdr.wide-art .head { right: 14px; }
   }
   @container ws-card (max-width: 280px) {
+    .hdr .bg { display: none; }
     .hdr .scene { opacity: .35; right: -16px; }
     .hdr .head { right: 14px; }
   }
@@ -138,6 +149,9 @@ export const STYLE = `
   .ws-d1 { animation: ws-rise 1.4s linear infinite; }
   .ws-d2 { animation: ws-rise 1.4s linear .45s infinite; }
   .ws-d3 { animation: ws-rise 1.4s linear .9s infinite; }
+  .ws-run { animation: ws-run .8s linear infinite; }
+  @keyframes ws-run { to { stroke-dashoffset: -12; } }
+  .ws-bub { animation: ws-blink 2.4s ease-in-out infinite; } .ws-bub.late { animation-delay: -1.2s; }
   @keyframes ws-rise {
     0% { transform: translateY(4px); opacity: 0; }
     25% { opacity: .95; }
