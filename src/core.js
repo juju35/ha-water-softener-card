@@ -59,7 +59,7 @@ export const wsTextWidth = (el) => {
   return Math.max(w, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
 };
 
-export const wsPlacePill = (head, row, ground) => {
+export const wsPlacePill = (head, row, ground, edge = Infinity) => {
   if (!head) return;
   head.removeAttribute("data-wrap");
   head.removeAttribute("data-dot");
@@ -69,7 +69,7 @@ export const wsPlacePill = (head, row, ground) => {
   const name = row.querySelector(".name");
   const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
   const title = name ? wsTextWidth(name) + gap : 0;
-  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.05) return;
+  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.05 && pill.getBoundingClientRect().right <= edge) return;
   head.setAttribute("data-wrap", "");
   const box = row.parentElement.getBoundingClientRect();
   const frame = head.getBoundingClientRect();

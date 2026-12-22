@@ -33,6 +33,14 @@ export const basementSvg = (model, artW, { animate = true, night = false } = {})
   </svg>`;
 };
 
+// Where the picture starts, on the screen: a pill going past it on the title row takes its own line instead of covering
+// the bags of salt. Infinity without a picture (hidden on a narrow card).
+export const sceneEdge = (hdr) => {
+  const box = hdr.querySelector(".bg")?.getBoundingClientRect?.();
+  if (!box?.width) return Infinity;
+  return box.right - (parseFloat(getComputedStyle(hdr).getPropertyValue("--ws-art")) + 126) * Math.max(box.width / 600, 1);
+};
+
 // The picture fades in right of the header's text, whatever its length and the card's width: --sf0 and --sf1 are where
 // the fade starts and ends in the picture. `limit`: the share of the picture the text may cover at most.
 export const fitScene = (root, text, limit) => {
