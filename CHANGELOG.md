@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-22
+
+### Features
+- The illustrated header moves from a bare wall to a tiled basement: bags of salt, a glass of clear water on a stool, the water pipe along the ceiling down to the softener. The softener, its salt level, its filters and the reverse osmosis reservoir keep their drawing; water runs in the pipe during a regeneration.
+- The basement fades in right of the text, so a long title stays readable.
+
 ## 1.2.0 - 2026-12-20
 
 ### Features

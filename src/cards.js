@@ -2,6 +2,7 @@
 // Cards: WaterSoftenerCard and WaterSoftenerMiniCard
 // ---------------------------------------------------------------------------
 import { ringGaugeSvg, softenerArtSvg, softenerArtWidth } from "./artwork.js";
+import { basementSvg, fitScene } from "./scene.js";
 import { ICONS, wsPlacePill } from "./core.js";
 import {
   computeFilters,
@@ -224,6 +225,7 @@ export class WaterSoftenerBase extends HTMLElement {
       const ground = hdr.querySelector(".ground");
       if (head && row) wsPlacePill(head, row, ground);
     }
+    fitScene(this.shadowRoot, ".titles :is(.name, .sub, .pill)", 1);
   }
 
   _onOutside() {
@@ -484,6 +486,7 @@ export class WaterSoftenerBase extends HTMLElement {
 
     return `
       <div class="hdr${night}${closeBtn ? " has-btn" : ""}${artW > 114 ? " wide-art" : ""}" style="--ws-art:${artW}px">
+        ${basementSvg(model, artW, { animate, night: !!night })}
         <div class="scene${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${softenerArtSvg(model, { animate, filters, ro })}</div>
         <div class="ground"></div>
         <div class="head">
