@@ -24,6 +24,8 @@ carries the new version, updated together in one commit:
 1. `CHANGELOG.md` → add a "## X.Y.Z - YYYY-MM-DD" section at the top (`### Features` | `Fixes` | `Performance` | `Maintenance`).
 2. `package.json` → `"version": "X.Y.Z"`.
 3. `package-lock.json` → run `npm install` so its version matches (CI checks it).
+- A change that waits for the next version goes under `## Unreleased` at the top of the changelog, without a
+  bump; the next bump turns that heading into its own `## X.Y.Z - YYYY-MM-DD` section.
 
 ## Source layout
 - `src/` holds ES modules (entry `src/index.js`), concatenated in order by `scripts/bundle.mjs` (called by `scripts/build.mjs`) into `dist/water-softener-card.js`.
