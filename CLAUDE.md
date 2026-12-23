@@ -18,6 +18,11 @@ npm run check
 node --test test/*.test.mjs
 ```
 
+## Releasing — how it works here
+**No merge publishes a release**, a `feat` or a `fix` included: a release is started by hand only, with the Release
+workflow (`gh workflow run release.yml`), when the maintainer asks for it. It publishes the version of `main` if it
+has no tag yet. **Never create a tag by hand.**
+
 ## Bumping the version
 This is a **CARD** repo. A bump is complete only when **every** file below
 carries the new version, updated together in one commit:
