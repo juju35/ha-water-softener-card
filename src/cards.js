@@ -184,7 +184,9 @@ export class WaterSoftenerBase extends HTMLElement {
         return s ? `${id}=${s.state}:${s.last_updated}` : `${id}=`;
       })
       .join("|");
-    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}`;
+    // Home Assistant's words for a state come after the states themselves, once its translations are loaded.
+    const alarm = h?.states?.[c.salt_alarm];
+    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}|${alarm ? this._stateText({ stateObj: alarm, available: true }) : ""}`;
   }
 
   _maybeFetchHistory() {

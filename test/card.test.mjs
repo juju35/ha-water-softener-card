@@ -681,6 +681,11 @@ test("a declared reserve at zero is to check, and the salt alarm has its own til
   assert.match(tiles, /Declared salt reserve[\s\S]*0 kg[\s\S]*Not weighed/);
   assert.match(tiles, /Salt alarm/);
   assert.doesNotMatch(tiles, /<b>/);
+  // Home Assistant's translations load after the states: the tile is drawn again with them, and only then.
+  const before = card._signature();
+  assert.equal(card._signature(), before);
+  card._hass = { ...card._hass, formatEntityState: () => "Problème" };
+  assert.notEqual(card._signature(), before);
   // Nothing configured for them: no empty tile.
   assert.doesNotMatch(tiles, /Autonomy|Last regen|Regenerations/);
 });
