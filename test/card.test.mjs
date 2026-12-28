@@ -657,3 +657,30 @@ test("filter changed: the old state does not flash back before the entities foll
   card._settled();
   assert.equal(shown(), true, "what the entities say in the end");
 });
+
+test("a declared reserve at zero is to check, and the salt alarm has its own tile (#2)", () => {
+  const states = (kg, alarm) => ({
+    "sensor.kg": st(kg, { unit_of_measurement: "kg" }),
+    "binary_sensor.alarm": st(alarm),
+  });
+  const model = (kg, alarm, config = {}) => computeSoftenerModel(hassOf(states(kg, alarm)), { salt_weight: "sensor.kg", ...config }, null, NOW);
+  assert.equal(model(0, "off").statusText, "Out of salt");
+  for (const salt_source of ["declared", "estimated"]) {
+    const m = model(0, "off", { salt_source, salt_alarm: "binary_sensor.alarm" });
+    assert.deepEqual([m.status, m.statusText, m.saltAlert], ["warn", "Check the salt", true]);
+  }
+  // The alarm speaks first, whatever the reserve says; unavailable, it says nothing.
+  for (const salt_source of ["declared", "measured"]) assert.equal(model(40, "on", { salt_source, salt_alarm: "binary_sensor.alarm" }).statusText, "Salt alarm");
+  assert.equal(model(40, "unavailable", { salt_alarm: "binary_sensor.alarm" }).status, "ok");
+  assert.equal(model(40, "off", { salt_source: "constructor" }).saltSource, "measured");
+
+  const card = new WaterSoftenerCard();
+  card._config = { salt_weight: "sensor.kg", salt_source: "declared", salt_alarm: "binary_sensor.alarm" };
+  card._hass = hassOf(states(0, "<b>on"));
+  const tiles = card._renderTiles(computeSoftenerModel(card._hass, card._config, null, NOW), "en");
+  assert.match(tiles, /Declared salt reserve[\s\S]*0 kg[\s\S]*Not weighed/);
+  assert.match(tiles, /Salt alarm/);
+  assert.doesNotMatch(tiles, /<b>/);
+  // Nothing configured for them: no empty tile.
+  assert.doesNotMatch(tiles, /Autonomy|Last regen|Regenerations/);
+});

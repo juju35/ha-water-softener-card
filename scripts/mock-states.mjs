@@ -15,6 +15,8 @@ export const states = {
   "input_number.softener_salt_kg": st(32, { friendly_name: "Salt weight", min: 0, max: 50, step: 1, unit_of_measurement: "kg" }),
   "input_number.softener_salt_kg_warn": st(12, { friendly_name: "Salt weight", min: 0, max: 50, step: 1, unit_of_measurement: "kg" }),
   "input_number.softener_salt_kg_crit": st(5, { friendly_name: "Salt weight", min: 0, max: 50, step: 1, unit_of_measurement: "kg" }),
+  "sensor.softener_declared_salt": st(0, { friendly_name: "Declared salt", unit_of_measurement: "kg" }),
+  "binary_sensor.softener_salt_alarm": st("off", { friendly_name: "Salt alarm" }),
   "sensor.softener_autonomy_days": st(42, { friendly_name: "Autonomy", unit_of_measurement: "d" }),
   "sensor.softener_autonomy_warn": st(14, { friendly_name: "Autonomy", unit_of_measurement: "d" }),
   "sensor.softener_autonomy_crit": st(5, { friendly_name: "Autonomy", unit_of_measurement: "d" }),
@@ -89,6 +91,17 @@ export const critConfig = {
   salt_weight: "input_number.softener_salt_kg_crit",
   autonomy: "sensor.softener_autonomy_crit",
   next_refill: "sensor.softener_next_refill_crit",
+};
+
+// A reserve typed in and counted down by the device, with its own alarm, off: the tank is to look at.
+export const declaredConfig = {
+  name: "Water softener",
+  salt_weight: "sensor.softener_declared_salt",
+  salt_source: "declared",
+  salt_alarm: "binary_sensor.softener_salt_alarm",
+  water: baseConfig.water,
+  water_period: "since_regen",
+  show_history: false,
 };
 
 export const regenConfig = {

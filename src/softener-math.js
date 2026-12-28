@@ -340,12 +340,19 @@ export const formatRelativeDays = (hass, config, days) => {
   return t(hass, config, "days_ago", { d: days });
 };
 
+// What the salt entities are worth: weighed or gauged in the tank, worked out, or typed in and counted down.
+const SALT_SOURCES = new Set(["measured", "estimated", "declared"]);
+
 export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now = Date.now()) => {
   const title = config.name || t(hass, config, "default_title");
   const bagSize = Math.max(1, toNum(config.bag_size) ?? DEFAULT_BAG_SIZE);
 
   const levelField = resolveField(hass, config.salt_level);
   const weightField = resolveField(hass, config.salt_weight);
+  const alarmField = resolveField(hass, config.salt_alarm);
+  const saltAlarm = isTruthyState(alarmField.raw);
+  // A reserve the device counts down, or a guess, does not tell that the tank is empty (#2).
+  const saltSource = SALT_SOURCES.has(config.salt_source) ? config.salt_source : "measured";
   const autonomyField = resolveField(hass, config.autonomy);
   const nextRefillField = resolveField(hass, config.next_refill);
   const regensField = resolveField(hass, config.regenerations);
@@ -447,6 +454,7 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     regenCount !== null ||
     powerW !== null ||
     isRegenerating ||
+    alarmField.available ||
     isOverdue;
 
   let status = "ok";
@@ -457,6 +465,12 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   } else if (isRegenerating) {
     status = "regen";
     statusText = t(hass, config, "st_regenerating");
+  } else if (saltAlarm) {
+    status = "crit";
+    statusText = t(hass, config, "salt_alarm");
+  } else if (saltSource !== "measured" && pct !== null && pct <= criticalPct) {
+    status = "warn";
+    statusText = t(hass, config, "salt_check");
   } else if (pct !== null && pct === 0) {
     status = "crit";
     statusText = t(hass, config, "st_empty");
@@ -481,6 +495,9 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     saltKg,
     saltConfigured,
     saltUnavailable,
+    saltSource,
+    // Said on the mini card too, in place of its figures.
+    saltAlert: saltAlarm || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
     bagSize,
     capacityKg,
     autonomyDays,
@@ -516,6 +533,7 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     fields: {
       level: levelField,
       weight: weightField,
+      alarm: alarmField,
       water: waterField,
       autonomy: autonomyField,
       nextRefill: nextRefillField,

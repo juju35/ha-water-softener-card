@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 - 2026-12-28
+
+### Features
+- **`salt_source`**: tell whether the salt reserve is `measured`, `estimated` or `declared`. A declared reserve down to zero says *Check the salt*, no longer that the tank is empty (#2).
+- **`salt_alarm`**: the softener's own salt alarm, with a tile of its own, apart from the reserve (#2).
+- The tiles without an entity nor a figure (autonomy, last regeneration…) are left out (#2).
+
 ## 1.4.0 - 2026-12-28
 
 ### Features

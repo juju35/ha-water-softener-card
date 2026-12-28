@@ -22,7 +22,7 @@ export const FILTER_DUE = { life: 0.15, days: 0 };
 export const FILTER_SOON = { life: 0.5, days: 30 };
 
 // What only a softener has: with filters and none of these, the card is about the filters alone.
-const SOFTENER_KEYS = ["salt_level", "salt_weight", "autonomy", "next_refill", "refill_action", "regenerations", "regeneration_active", "regeneration_overdue", "last_regeneration", "avg_interval", "power", "salt_consumption", "hardness_in", "hardness_out"];
+const SOFTENER_KEYS = ["salt_level", "salt_weight", "salt_alarm", "autonomy", "next_refill", "refill_action", "regenerations", "regeneration_active", "regeneration_overdue", "last_regeneration", "avg_interval", "power", "salt_consumption", "hardness_in", "hardness_out"];
 export const filtersOnly = (config = {}) => Array.isArray(config.filters) && config.filters.length > 0 && !SOFTENER_KEYS.some((k) => config[k]);
 
 // Today's calendar day in `tz` (Home Assistant's zone), as the UTC midnight of that date.
