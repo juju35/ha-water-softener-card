@@ -90,6 +90,7 @@ export class WaterSoftenerBase extends HTMLElement {
 
   setConfig(config) {
     this._commit();
+    this._changed = null;
     this._config = { ...(config || {}) };
     this._sig = undefined;
     this._history.key = null;
@@ -297,7 +298,7 @@ export class WaterSoftenerBase extends HTMLElement {
     const label = [this._tr("filter_changed", { name }), f.stock > 0 && this._tr("filter_stock_n", { n: fmtNum(f.stock - 1, 0, intlLocale(this._hass, this._config)) })].filter(Boolean).join(" · ");
     this._startUndo(label, null, null);
     // Done once the five seconds to undo are over (a script or a button can't be taken back), shown at once meanwhile.
-    this._undo.filter = index;
+    this._changed = { index, stock: f.stock > 0 ? f.stock - 1 : f.stock };
     this._undo.commit = () => this._saveFilterChange(f, name);
     window.addEventListener("pagehide", this._onHide);
     this._render();
@@ -311,7 +312,17 @@ export class WaterSoftenerBase extends HTMLElement {
     commit();
   }
 
+  _settled() {
+    if (this._undo?.commit) return;
+    this._changed = null;
+    this._render();
+  }
+
   _saveFilterChange(f, name) {
+    // Shown as changed until its entities have followed, else the old state would flash back.
+    clearTimeout(this._settle);
+    this._settle = setTimeout(() => this._settled(), 3000);
+    this._settle?.unref?.();
     this._resetFilterFlow(f);
     if (f.action) {
       const dom = domainOf(f.action);
@@ -351,11 +362,10 @@ export class WaterSoftenerBase extends HTMLElement {
     const tz = this._hass?.config?.time_zone;
     let config = this._config;
     // A filter just changed, not saved yet: as it will be.
-    const i = this._undo?.filter;
-    if (i !== undefined && config?.filters?.[i]) {
+    const { index: i, stock } = this._changed ?? {};
+    if (config?.filters?.[i]) {
       const f = config.filters[i];
-      const stock = computeFilters(this._hass, config, { tz }).find((x) => x.index === i)?.stock;
-      const fresh = { ...f, installed: new Date(wsToday(Date.now(), tz)).toISOString().slice(0, 10), life: undefined, ...(f.flow ? { flow: 0 } : {}), ...(stock > 0 ? { stock: stock - 1 } : {}) };
+      const fresh = { ...f, installed: new Date(wsToday(Date.now(), tz)).toISOString().slice(0, 10), life: undefined, ...(f.flow ? { flow: 0 } : {}), ...(stock != null ? { stock } : {}) };
       config = { ...config, filters: config.filters.map((x, n) => (n === i ? fresh : x)) };
     }
     return computeFilters(this._hass, config, { now: Date.now(), tz: this._hass?.config?.time_zone });
@@ -473,6 +483,7 @@ export class WaterSoftenerBase extends HTMLElement {
   _undoLast() {
     if (!this._undo) return;
     if (this._undo.commit) {
+      this._changed = null;
       this._clearUndo();
       this._render();
       return;

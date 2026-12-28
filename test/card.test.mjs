@@ -638,3 +638,22 @@ test("filter changed: shown at once, undone in five seconds, saved when the card
   assert.deepEqual(plain(calls.splice(0)), [["input_number", "set_value", "input_number.stock", 1], ["input_datetime", "set_datetime", "input_datetime.fit", null]]);
   assert.equal(card._undo, null);
 });
+
+test("filter changed: the old state does not flash back before the entities follow", () => {
+  const states = { "input_datetime.fit": st("2025-01-01", { has_date: true }), "input_number.stock": st(2) };
+  const card = new WaterSoftenerCard();
+  card.setConfig({ filters: [{ name: "Cartridge", days: 120, installed: "input_datetime.fit", stock: "input_number.stock" }] });
+  const update = (s) => (card.hass = hassOf(s, { callService: () => {}, config: { time_zone: "UTC" } }));
+  update(states);
+  const shown = () => /class="ink">To change/.test(card.shadowRoot.innerHTML);
+  card._filterChanged(0);
+  card._commit();
+  card._render();
+  assert.equal(shown(), false, "saved, not told by the entities yet");
+  // The stock came first: not taken off twice.
+  update({ ...states, "input_number.stock": st(1) });
+  assert.equal(shown(), false);
+  assert.match(card.shadowRoot.innerHTML, /<div class="val">1<\/div>/);
+  card._settled();
+  assert.equal(shown(), true, "what the entities say in the end");
+});
