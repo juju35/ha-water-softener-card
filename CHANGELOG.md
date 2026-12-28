@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 - 2026-12-28
 
 ### Features
 - **Filter-only mode**: with `filters` and no softener entity, both cards are about the filters, with the cartridge under the sink in the header, the life left, the date to change it, the litres filtered and the stock (#12).
