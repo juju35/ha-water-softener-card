@@ -22,6 +22,7 @@ export class WaterSoftenerEditorBase extends HTMLElement {
       illustration_theme: "auto",
       language: "",
       water_period: "",
+      salt_source: "measured",
       show_history: true,
       show_water_chart: true,
       animations: true,
@@ -91,6 +92,11 @@ export class WaterSoftenerEditorBase extends HTMLElement {
       { name: "device_id", selector: { device: {} } },
       { name: "salt_level", selector: { entity: NUMBER_OR_SENSOR } },
       { name: "salt_weight", selector: { entity: NUMBER_OR_SENSOR } },
+      {
+        name: "salt_source",
+        selector: { select: { mode: "dropdown", options: ["measured", "estimated", "declared"].map((value) => ({ value, label: tr(`salt_source_${value}`) })) } },
+      },
+      { name: "salt_alarm", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
       { name: "power", selector: { entity: { domain: "sensor" } } },
       { name: "water", selector: { entity: { domain: "sensor" } } },
       {

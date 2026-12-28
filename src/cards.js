@@ -29,6 +29,7 @@ import {
   formatRelativeDays,
   HISTORY_DAYS,
   isEntityId,
+  isTruthyState,
 } from "./softener-math.js";
 import { STYLE } from "./styles.js";
 
@@ -143,6 +144,7 @@ export class WaterSoftenerBase extends HTMLElement {
     return [
       c.salt_level,
       c.salt_weight,
+      c.salt_alarm,
       c.autonomy,
       c.next_refill,
       c.regenerations,
@@ -182,7 +184,9 @@ export class WaterSoftenerBase extends HTMLElement {
         return s ? `${id}=${s.state}:${s.last_updated}` : `${id}=`;
       })
       .join("|");
-    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}`;
+    // Home Assistant's words for a state come after the states themselves, once its translations are loaded.
+    const alarm = h?.states?.[c.salt_alarm];
+    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}|${alarm ? this._stateText({ stateObj: alarm, available: true }) : ""}`;
   }
 
   _maybeFetchHistory() {
@@ -601,16 +605,19 @@ export class WaterSoftenerBase extends HTMLElement {
   }
 
   _renderTiles(model, locale) {
+    const counted = model.saltSource !== "measured";
     const saltVal =
-      model.pct !== null
+      model.pct !== null && !(counted && model.saltKg !== null)
         ? `${fmtNum(model.pct, 0, locale)} %`
         : model.saltKg !== null
-          ? `${fmtNum(model.saltKg, 0, locale)} kg`
+          ? `${fmtNum(model.saltKg, counted && model.saltKg % 1 ? 1 : 0, locale)} kg`
           : "—";
     const saltNote =
       model.saltUnavailable
         ? this._tr("unavailable")
-        : model.saltKg !== null && model.pct !== null
+        : counted
+          ? this._tr("salt_not_weighed")
+          : model.saltKg !== null && model.pct !== null
           ? `${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg ${this._tr("remaining")}`
           : model.moreInfoEntity
             ? this._tr("tap_more_info")
@@ -659,30 +666,42 @@ export class WaterSoftenerBase extends HTMLElement {
     const hlRegen = model.status === "regen" || model.isOverdue ? " hl" : "";
     const waterEntity = model.fields.water.entity || model.fields.regens.entity;
 
-    return `
-      <div class="grid">
-        <div class="tile${hlSalt}${model.saltUnavailable ? " na" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
-          <div class="lbl">${esc(this._tr("salt_level"))}</div>
-          <div class="val">${esc(saltVal)}</div>
-          <div class="note">${esc(saltNote)}</div>
-        </div>
-        <div class="tile${autoUnavailable ? " na" : ""}${autoEntity ? " clickable" : ""}"${this._moreInfoAttr(autoEntity)}>
-          <div class="lbl">${esc(this._tr("autonomy"))}</div>
-          <div class="val">${esc(autoVal)}</div>
-          <div class="note">${esc(autoNote)}</div>
-        </div>
-        <div class="tile${hlRegen}${lastEntity ? " clickable" : ""}"${this._moreInfoAttr(lastEntity)}>
-          <div class="lbl">${esc(this._tr("last_regen"))}</div>
-          <div class="val">${esc(lastVal)}</div>
-          <div class="note">${esc(lastNote)}</div>
-        </div>
-        <div class="tile${model.waterUnavailable ? " na" : ""}${waterEntity ? " clickable" : ""}"${this._moreInfoAttr(waterEntity)}>
-          <div class="lbl"${waterTitle}>${esc(waterLbl)}</div>
-          <div class="val">${esc(waterVal)}</div>
-          <div class="note">${esc(waterNote)}</div>
-        </div>
-      </div>
-    `;
+    // A tile without an entity nor a figure is left out.
+    const { alarm } = model.fields;
+    const tiles = [
+      (model.saltConfigured || model.pct !== null || model.saltKg !== null) && `<div class="tile${hlSalt}${model.saltUnavailable ? " na" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
+        <div class="lbl">${esc(this._tr(counted ? `salt_reserve_${model.saltSource}` : "salt_level"))}</div>
+        <div class="val">${esc(saltVal)}</div>
+        <div class="note">${esc(saltNote)}</div>
+      </div>`,
+      alarm.entity && this._renderMiniTile({ label: this._tr("salt_alarm"), value: this._stateText(alarm), entity: alarm.entity, unavailable: !alarm.available, hl: isTruthyState(alarm.raw) }),
+      (autoEntity || model.autonomyDays !== null || model.nextRefillMs !== null) && `<div class="tile${autoUnavailable ? " na" : ""}${autoEntity ? " clickable" : ""}"${this._moreInfoAttr(autoEntity)}>
+        <div class="lbl">${esc(this._tr("autonomy"))}</div>
+        <div class="val">${esc(autoVal)}</div>
+        <div class="note">${esc(autoNote)}</div>
+      </div>`,
+      (lastEntity || model.lastRegenDays !== null || model.avgIntervalDays !== null) && `<div class="tile${hlRegen}${lastEntity ? " clickable" : ""}"${this._moreInfoAttr(lastEntity)}>
+        <div class="lbl">${esc(this._tr("last_regen"))}</div>
+        <div class="val">${esc(lastVal)}</div>
+        <div class="note">${esc(lastNote)}</div>
+      </div>`,
+      (waterEntity || model.waterValue !== null || model.regenCount !== null) && `<div class="tile${model.waterUnavailable ? " na" : ""}${waterEntity ? " clickable" : ""}"${this._moreInfoAttr(waterEntity)}>
+        <div class="lbl"${waterTitle}>${esc(waterLbl)}</div>
+        <div class="val">${esc(waterVal)}</div>
+        <div class="note">${esc(waterNote)}</div>
+      </div>`,
+    ].filter(Boolean);
+    return tiles.length ? `<div class="grid">${tiles.join("")}</div>` : "";
+  }
+
+  // The state of an entity in the words of Home Assistant.
+  _stateText({ stateObj, available }) {
+    if (!available) return "—";
+    try {
+      return this._hass.formatEntityState(stateObj);
+    } catch (_e) {
+      return stateObj.state.charAt(0).toUpperCase() + stateObj.state.slice(1);
+    }
   }
 
   _renderMiniTile({ label, value, note, entity, unavailable = false, good = false, hl = false }) {
@@ -951,7 +970,7 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
     if (model.autonomyDays !== null) badgeParts.push(`${fmtNum(model.autonomyDays, 0, locale)} ${this._tr("day_short")}`);
     const { lead } = model;
     if (lead?.daysLeft > 0) badgeParts.push(`${fmtNum(lead.daysLeft, 0, locale)} ${this._tr("day_short")}`);
-    const statusBadge = model.isRegenerating ? model.statusText : badgeParts.join(" · ") || model.statusText;
+    const statusBadge = model.isRegenerating || model.saltAlert ? model.statusText : badgeParts.join(" · ") || model.statusText;
 
     const subParts = [];
     if (model.lastRegenDays !== null) subParts.push(`${this._tr("last_regen_short")}: ${formatRelativeDays(this._hass, this._config, model.lastRegenDays)}`);
