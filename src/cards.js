@@ -2,18 +2,22 @@
 // Cards: WaterSoftenerCard and WaterSoftenerMiniCard
 // ---------------------------------------------------------------------------
 import { ringGaugeSvg, softenerArtSvg, softenerArtWidth } from "./artwork.js";
-import { basementSvg, fitScene, sceneEdge } from "./scene.js";
+import { basementSvg, fitScene, sceneEdge, sinkSvg } from "./scene.js";
 import { ICONS, wsPlacePill } from "./core.js";
 import {
   computeFilters,
   computeRo,
+  FILTER_ICONS,
   filterDueTitle,
+  filterName,
   filterShortName,
   filtersDueCount,
+  filtersOnly,
   filterWatchedIds,
   renderFilterAction,
   renderFilterBanner,
   renderFilters,
+  renderFilterTiles,
   renderRo,
   wsToday,
 } from "./filters.js";
@@ -81,9 +85,11 @@ export class WaterSoftenerBase extends HTMLElement {
     this._undo = null;
     this._undoTick = null;
     this._expanded = false;
+    this._onHide = () => this._commit();
   }
 
   setConfig(config) {
+    this._commit();
     this._config = { ...(config || {}) };
     this._sig = undefined;
     this._history.key = null;
@@ -119,6 +125,7 @@ export class WaterSoftenerBase extends HTMLElement {
 
   disconnectedCallback() {
     this._outside.off();
+    this._commit();
     this._clearUndo();
     this._expanded = false;
     this._resize?.disconnect();
@@ -285,7 +292,26 @@ export class WaterSoftenerBase extends HTMLElement {
   _filterChanged(index) {
     const f = this._filters().find((x) => x.index === index);
     if (!f || !this._hass?.callService) return;
+    this._commit();
     const name = filterShortName(f, (k, v) => this._tr(k, v));
+    const label = [this._tr("filter_changed", { name }), f.stock > 0 && this._tr("filter_stock_n", { n: fmtNum(f.stock - 1, 0, intlLocale(this._hass, this._config)) })].filter(Boolean).join(" · ");
+    this._startUndo(label, null, null);
+    // Done once the five seconds to undo are over (a script or a button can't be taken back), shown at once meanwhile.
+    this._undo.filter = index;
+    this._undo.commit = () => this._saveFilterChange(f, name);
+    window.addEventListener("pagehide", this._onHide);
+    this._render();
+  }
+
+  // Carries out the change that waits for its undo to expire.
+  _commit() {
+    const commit = this._undo?.commit;
+    if (!commit) return;
+    this._clearUndo();
+    commit();
+  }
+
+  _saveFilterChange(f, name) {
     this._resetFilterFlow(f);
     if (f.action) {
       const dom = domainOf(f.action);
@@ -293,6 +319,10 @@ export class WaterSoftenerBase extends HTMLElement {
       else if (dom === "script") this._hass.callService("script", "turn_on", { entity_id: f.action, variables: { filter: name } });
       return;
     }
+    // One cartridge less in stock; with an action, it is its own business.
+    const dom = f.stock > 0 && f.stockEntity ? domainOf(f.stockEntity) : "";
+    if (dom === "input_number" || dom === "number") this._hass.callService(dom, "set_value", { entity_id: f.stockEntity, value: f.stock - 1 });
+    else if (dom === "counter") this._hass.callService("counter", "decrement", { entity_id: f.stockEntity });
     if (f.installedEntity) {
       const day = new Date(wsToday(Date.now(), this._hass?.config?.time_zone)).toISOString().slice(0, 10);
       this._hass.callService("input_datetime", "set_datetime", { entity_id: f.installedEntity, date: day });
@@ -318,7 +348,17 @@ export class WaterSoftenerBase extends HTMLElement {
   }
 
   _filters() {
-    return computeFilters(this._hass, this._config, { now: Date.now(), tz: this._hass?.config?.time_zone });
+    const tz = this._hass?.config?.time_zone;
+    let config = this._config;
+    // A filter just changed, not saved yet: as it will be.
+    const i = this._undo?.filter;
+    if (i !== undefined && config?.filters?.[i]) {
+      const f = config.filters[i];
+      const stock = computeFilters(this._hass, config, { tz }).find((x) => x.index === i)?.stock;
+      const fresh = { ...f, installed: new Date(wsToday(Date.now(), tz)).toISOString().slice(0, 10), life: undefined, ...(f.flow ? { flow: 0 } : {}), ...(stock > 0 ? { stock: stock - 1 } : {}) };
+      config = { ...config, filters: config.filters.map((x, n) => (n === i ? fresh : x)) };
+    }
+    return computeFilters(this._hass, config, { now: Date.now(), tz: this._hass?.config?.time_zone });
   }
 
   // Number, date (a calendar day, shown as is) and volume formats for the filters' section.
@@ -337,6 +377,28 @@ export class WaterSoftenerBase extends HTMLElement {
     };
   }
 
+  // Without a softener, the card is about its first filter to change: its name, its life and its level.
+  _withLeadFilter(model) {
+    if (!filtersOnly(this._config)) return this._withFilterStatus(model);
+    const lead = this._filters()[0];
+    const empty = lead.level === "ok" && lead.stock !== null && lead.stock <= 0;
+    const status = { due: "crit", soon: "warn", ok: "ok", none: "no_data" }[lead.level];
+    return {
+      ...model,
+      lead,
+      title: this._config.name || filterName(lead, (k, v) => this._tr(k, v)),
+      pct: lead.life === null ? null : Math.round(lead.life * 100),
+      moreInfoEntity: lead.moreInfo,
+      status,
+      pillLevel: empty ? "warn" : status,
+      statusText: this._tr(empty ? "filter_stock_empty" : lead.level === "none" ? "st_no_data" : `filter_st_${lead.level}`),
+    };
+  }
+
+  _renderFilterTiles(lead, locale) {
+    return renderFilterTiles(lead, (k, v) => this._tr(k, v), this._filterFmt(locale), (o) => this._renderMiniTile(o));
+  }
+
   _renderFilterSections(locale) {
     const filters = this._filters();
     const ro = computeRo(this._hass, this._config);
@@ -352,6 +414,7 @@ export class WaterSoftenerBase extends HTMLElement {
   }
 
   _clearUndo() {
+    window.removeEventListener?.("pagehide", this._onHide);
     if (this._undoTick) {
       clearInterval(this._undoTick);
       this._undoTick = null;
@@ -360,12 +423,14 @@ export class WaterSoftenerBase extends HTMLElement {
   }
 
   _startUndo(label, prevWeight, prevLevel) {
+    this._commit();
     this._clearUndo();
     this._undo = { label, prevWeight, prevLevel, left: 5 };
     this._undoTick = setInterval(() => {
       if (!this._undo) return this._clearUndo();
       this._undo.left -= 1;
-      if (this._undo.left <= 0) this._clearUndo();
+      if (this._undo.left <= 0 && this._undo.commit) this._commit();
+      else if (this._undo.left <= 0) this._clearUndo();
       this._render();
     }, 1000);
   }
@@ -407,6 +472,11 @@ export class WaterSoftenerBase extends HTMLElement {
 
   _undoLast() {
     if (!this._undo) return;
+    if (this._undo.commit) {
+      this._clearUndo();
+      this._render();
+      return;
+    }
     const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
     if (this._undo.prevWeight !== null && model.fields.weight.writable) {
       this._setNumber(model.fields.weight, this._undo.prevWeight);
@@ -468,13 +538,17 @@ export class WaterSoftenerBase extends HTMLElement {
 
   _badgeIconHtml(model) {
     if (model.customIcon) return `<ha-icon icon="${esc(model.customIcon)}"></ha-icon>`;
+    if (model.lead) return svgIcon(FILTER_ICONS[model.lead.type]);
     return svgIcon(ICONS.softener);
   }
 
   _renderHeader(model, locale, closeBtn = false) {
     const night = this._isDark() ? " night" : "";
+    const { lead } = model;
     const parts = [];
-    if (model.pct !== null) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
+    if (lead?.life !== null && lead?.life !== undefined) parts.push(`${fmtNum(lead.life * 100, 0, locale)} % ${this._tr("remaining")}`);
+    if (lead?.daysLeft > 0) parts.push(`${fmtNum(lead.daysLeft, 0, locale)} ${this._tr("days_unit")}`);
+    if (model.pct !== null && !lead) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
     if (model.saltKg !== null) parts.push(`${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg`);
     if (model.isRegenerating && model.powerW !== null) parts.push(`${fmtNum(model.powerW, 0, locale)} W`);
     const sub = parts.length ? parts.join(" · ") : this._tr("st_no_data");
@@ -482,12 +556,12 @@ export class WaterSoftenerBase extends HTMLElement {
     const animate = this._config?.animations !== false;
     const filters = this._filters();
     const ro = !!computeRo(this._hass, this._config);
-    const artW = softenerArtWidth(filters, ro);
+    const artW = lead ? 150 : softenerArtWidth(filters, ro);
 
     return `
-      <div class="hdr${night}${closeBtn ? " has-btn" : ""}${artW > 114 ? " wide-art" : ""}" style="--ws-art:${artW}px">
-        ${basementSvg(model, artW, { animate, night: !!night })}
-        <div class="scene${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${softenerArtSvg(model, { animate, filters, ro })}</div>
+      <div class="hdr${night}${closeBtn ? " has-btn" : ""}${lead ? " sink" : artW > 114 ? " wide-art" : ""}" style="--ws-art:${artW}px">
+        ${lead ? sinkSvg(lead, { night: !!night }) : `${basementSvg(model, artW, { animate, night: !!night })}
+        <div class="scene${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${softenerArtSvg(model, { animate, filters, ro })}</div>`}
         <div class="ground"></div>
         <div class="head">
           <div class="badge-icon${model.moreInfoEntity ? " clickable" : ""}"${entityAttr}>${this._badgeIconHtml(model)}</div>
@@ -600,9 +674,9 @@ export class WaterSoftenerBase extends HTMLElement {
     `;
   }
 
-  _renderMiniTile({ label, value, note, entity, unavailable = false, good = false }) {
+  _renderMiniTile({ label, value, note, entity, unavailable = false, good = false, hl = false }) {
     return `
-      <div class="tile${unavailable ? " na" : ""}${good ? " good" : ""}${entity ? " clickable" : ""}"${this._moreInfoAttr(entity)}>
+      <div class="tile${unavailable ? " na" : ""}${good ? " good" : ""}${hl ? " hl" : ""}${entity ? " clickable" : ""}"${this._moreInfoAttr(entity)}>
         <div class="lbl">${esc(label)}</div>
         <div class="val">${esc(value)}</div>
         ${note ? `<div class="note">${esc(note)}</div>` : ""}
@@ -801,10 +875,10 @@ export class WaterSoftenerBase extends HTMLElement {
         ${this._renderHeader(model, locale, closeBtn)}
         <div class="body">
           ${fl.banner}
-          ${this._renderTiles(model, locale)}
+          ${model.lead ? this._renderFilterTiles(model.lead, locale) : this._renderTiles(model, locale)}
           ${this._renderExtendedMetrics(model, locale)}
           ${this._renderWaterChart(model, locale)}
-          ${this._renderTimeline(model, locale)}
+          ${model.lead ? "" : this._renderTimeline(model, locale)}
           ${fl.body}
           ${this._renderActions(model, fl.action)}
           ${this._renderRefillDrawer(model)}
@@ -824,7 +898,7 @@ export class WaterSoftenerBase extends HTMLElement {
     this._maybeFetchHistory();
     const locale = intlLocale(this._hass, this._config);
     const model = computeSoftenerModel(this._hass, this._config, this._history.rowsByEntity);
-    this._applyHtml(this._view(this._withFilterStatus(model), locale));
+    this._applyHtml(this._view(this._withLeadFilter(model), locale));
   }
 }
 
@@ -864,6 +938,8 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
     const badgeParts = [];
     if (model.saltKg !== null) badgeParts.push(`${fmtNum(model.saltKg, 0, locale)} kg`);
     if (model.autonomyDays !== null) badgeParts.push(`${fmtNum(model.autonomyDays, 0, locale)} ${this._tr("day_short")}`);
+    const { lead } = model;
+    if (lead?.daysLeft > 0) badgeParts.push(`${fmtNum(lead.daysLeft, 0, locale)} ${this._tr("day_short")}`);
     const statusBadge = model.isRegenerating ? model.statusText : badgeParts.join(" · ") || model.statusText;
 
     const subParts = [];
@@ -871,6 +947,8 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
     if (model.waterValue !== null) subParts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
     else if (model.waterUnavailable) subParts.push(`${this._tr("water_short")}: —`);
     if (model.isOverdue) subParts.push(this._tr("st_regen_overdue"));
+    if (lead && lead.level !== "due" && lead.end !== null) subParts.push(`${this._tr("filter_change_on")} ${this._filterFmt(locale).date(lead.end)}`);
+    if (lead && lead.stock !== null) subParts.push(this._tr(lead.stock > 0 ? "filter_stock_n" : "filter_stock_empty", { n: fmtNum(lead.stock, 0, locale) }));
     const dueFilter = this._filters().find((f) => f.level === "due");
     if (dueFilter) subParts.unshift(filterDueTitle(dueFilter, (k, v) => this._tr(k, v)));
 

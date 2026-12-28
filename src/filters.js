@@ -21,6 +21,10 @@ export const MONTH_DAYS = 30.44;
 export const FILTER_DUE = { life: 0.15, days: 0 };
 export const FILTER_SOON = { life: 0.5, days: 30 };
 
+// What only a softener has: with filters and none of these, the card is about the filters alone.
+const SOFTENER_KEYS = ["salt_level", "salt_weight", "autonomy", "next_refill", "refill_action", "regenerations", "regeneration_active", "regeneration_overdue", "last_regeneration", "avg_interval", "power", "salt_consumption", "hardness_in", "hardness_out"];
+export const filtersOnly = (config = {}) => Array.isArray(config.filters) && config.filters.length > 0 && !SOFTENER_KEYS.some((k) => config[k]);
+
 // Today's calendar day in `tz` (Home Assistant's zone), as the UTC midnight of that date.
 export const wsToday = (now, tz) => {
   try {
@@ -65,10 +69,23 @@ const fLitres = (v, unit) => {
   return v;
 };
 
-export const filterLevel = (life, daysLeft) => {
+// When a filter is to change and soon to change. Once `thresholds` gives one, only those given count: a share of 120
+// days and a number of days before the end would contradict each other. The end itself always counts.
+export const filterLimits = (hass, raw) => {
+  const th = raw && typeof raw === "object" ? raw : {};
+  const read = (k) => fAmount(hass, th[k]);
+  const [soonDays, soonLife, dueDays, dueLife] = ["soon_days", "soon_life", "due_days", "due_life"].map(read);
+  if ([soonDays, soonLife, dueDays, dueLife].every((v) => v === null)) return { due: FILTER_DUE, soon: FILTER_SOON };
+  return {
+    due: { life: dueLife === null ? 0 : dueLife / 100, days: dueDays ?? 0 },
+    soon: { life: soonLife === null ? 0 : soonLife / 100, days: soonDays ?? 0 },
+  };
+};
+
+export const filterLevel = (life, daysLeft, { due, soon } = { due: FILTER_DUE, soon: FILTER_SOON }) => {
   if (life === null && daysLeft === null) return "none";
-  if ((life !== null && life <= FILTER_DUE.life) || (daysLeft !== null && daysLeft <= FILTER_DUE.days)) return "due";
-  if ((life !== null && life <= FILTER_SOON.life) || (daysLeft !== null && daysLeft <= FILTER_SOON.days)) return "soon";
+  if ((life !== null && life <= due.life) || (daysLeft !== null && daysLeft <= due.days)) return "due";
+  if ((life !== null && life <= soon.life) || (daysLeft !== null && daysLeft <= soon.days)) return "soon";
   return "ok";
 };
 
@@ -78,25 +95,28 @@ export const computeFilter = (hass, raw, index, { now = Date.now(), tz } = {}) =
   const f = raw && typeof raw === "object" ? raw : {};
   const type = FILTER_TYPES.includes(f.type) ? f.type : "other";
   const today = wsToday(now, tz);
-  const cap = toNum(f.capacity_l);
+  const cap = fLitres(fAmount(hass, f.capacity_l), fUnitOf(hass, f.capacity_l, "L"));
   const used = fLitres(fAmount(hass, f.flow), fUnitOf(hass, f.flow, "L"));
-  const months = toNum(f.months);
+  const months = fAmount(hass, f.months);
+  // Its lifetime in days: `days`, else `months`.
+  const days = fAmount(hass, f.days) ?? (months > 0 ? months * MONTH_DAYS : null);
+  const stock = fAmount(hass, f.stock);
   const installed = wsDay(hass, f.installed, tz);
   const elapsed = installed !== null ? Math.max(0, Math.round((today - installed) / DAY_MS)) : null;
   const lifeEntity = isEntityId(f.life) ? num(hass?.states?.[f.life.trim()]) : null;
 
   const byVol = cap > 0 && used !== null ? 1 - used / cap : null;
-  const byTime = months > 0 && elapsed !== null ? 1 - elapsed / (months * MONTH_DAYS) : null;
+  const byTime = days > 0 && elapsed !== null ? 1 - elapsed / days : null;
   let life = lifeEntity !== null ? lifeEntity / 100 : [byVol, byTime].filter((v) => v !== null).reduce((a, b) => (a === null ? b : Math.min(a, b)), null);
   if (life !== null) life = Math.max(0, Math.min(1, life));
 
   const ends = [];
-  if (months > 0 && installed !== null) ends.push(installed + Math.round(months * MONTH_DAYS) * DAY_MS);
+  if (days > 0 && installed !== null) ends.push(installed + Math.round(days) * DAY_MS);
   if (cap > 0 && used !== null && elapsed > 0 && used > 0) ends.push(today + Math.round((cap - used) / (used / elapsed)) * DAY_MS);
   const end = ends.length ? Math.min(...ends) : null;
   const daysLeft = end !== null ? Math.round((end - today) / DAY_MS) : null;
 
-  const entities = [f.flow, f.installed, f.life, f.action].filter(isEntityId).map((s) => s.trim());
+  const entities = [f.flow, f.installed, f.life, f.action, f.stock].filter(isEntityId).map((s) => s.trim());
   return {
     index,
     type,
@@ -105,12 +125,14 @@ export const computeFilter = (hass, raw, index, { now = Date.now(), tz } = {}) =
     flowEntity: isEntityId(f.flow) ? f.flow.trim() : null,
     cap,
     used,
-    months,
+    days,
     installed,
     life,
     end,
     daysLeft,
-    level: filterLevel(life, daysLeft),
+    level: filterLevel(life, daysLeft, filterLimits(hass, f.thresholds)),
+    stock,
+    stockEntity: isEntityId(f.stock) ? f.stock.trim() : null,
     action: isEntityId(f.action) ? f.action.trim() : null,
     installedEntity: isEntityId(f.installed) && f.installed.trim().startsWith("input_datetime.") ? f.installed.trim() : null,
     moreInfo: entities.find((e) => !e.startsWith("script.") && !e.startsWith("button.") && !e.startsWith("input_button.")) || null,
@@ -142,7 +164,7 @@ export const computeRo = (hass, config = {}) => {
 };
 
 export const filterWatchedIds = (config = {}) => [
-  ...(Array.isArray(config.filters) ? config.filters : []).flatMap((f) => [f?.flow, f?.installed, f?.life, f?.action]),
+  ...(Array.isArray(config.filters) ? config.filters : []).flatMap((f) => [f?.flow, f?.installed, f?.life, f?.action, f?.stock, f?.days, f?.months, f?.capacity_l, ...(f?.thresholds && typeof f.thresholds === "object" ? Object.values(f.thresholds) : [])]),
   config.ro_produced,
   config.tds_in,
   config.tds_out,
@@ -164,6 +186,7 @@ export const filterDetail = (f, tr, fmt) => {
     parts.push(f.daysLeft >= 60 ? tr("filter_months_left", { n: fmt.num(Math.round(f.daysLeft / MONTH_DAYS)) }) : tr("filter_days_left", { n: fmt.num(f.daysLeft) }));
     if (f.level === "soon" && f.end !== null) parts.push(fmt.date(f.end));
   } else if (f.installed !== null) parts.push(tr("filter_fitted", { date: fmt.date(f.installed) }));
+  if (f.stock !== null) parts.push(tr("filter_stock_n", { n: fmt.num(f.stock) }));
   return parts.join(" · ") || "—";
 };
 
@@ -245,6 +268,21 @@ export const renderRo = (ro, tr, fmt, tile) => {
       <div class="fhead"><span class="fsect">${esc(tr("ro_title"))}</span></div>
       <div class="sub-grid">${tiles.join("")}</div>
     </div>`;
+};
+
+// « in 100 days », « Today », « 3 d ago ».
+const filterWhen = (n, tr, fmt) => (n > 0 ? tr("filter_in_days", { n: fmt.num(n) }) : n === 0 ? tr("today") : tr("days_ago", { d: fmt.num(-n) }));
+
+// The card without a softener: the tiles of its first filter to change.
+export const renderFilterTiles = (f, tr, fmt, tile) => {
+  const hl = f.level === "due" || f.level === "soon";
+  const tiles = [
+    { label: tr("filter_life"), value: f.life === null ? "—" : `${fmt.num(Math.round(f.life * 100))} %`, note: f.days > 0 ? tr("filter_of_days", { n: fmt.num(Math.round(f.days)) }) : "", entity: f.moreInfo, hl },
+    { label: tr("filter_change_on"), value: f.end === null ? "—" : fmt.date(f.end), note: f.daysLeft === null ? "" : filterWhen(f.daysLeft, tr, fmt), entity: f.installedEntity, hl },
+  ];
+  if (f.used !== null) tiles.push({ label: tr("filter_litres"), value: fmt.vol(f.used), note: f.cap > 0 ? tr("filter_of", { v: fmt.vol(f.cap) }) : "", entity: f.flowEntity });
+  if (f.stock !== null) tiles.push({ label: tr("filter_stock"), value: fmt.num(f.stock), note: tr(f.stock > 0 ? "filter_stock_next" : "filter_stock_order"), entity: f.stockEntity, unavailable: f.stock <= 0 });
+  return `<div class="grid">${tiles.map(tile).join("")}</div>`;
 };
 
 // The "filter changed" button: for the first filter to change soon, when it has an action or a fitting date to set.
