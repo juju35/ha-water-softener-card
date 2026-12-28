@@ -491,6 +491,7 @@ test("filters on the card: banner, ranked section, RO tiles, escaped names and t
       { type: "carbon", months: 6, installed: day(150), action: "script.carbon_done" },
     ],
     tds_out: "sensor.tds_out",
+    salt_level: "sensor.salt",
   });
   card.hass = hass;
   const html = card.shadowRoot.innerHTML;
@@ -511,9 +512,13 @@ test("filters on the card: banner, ranked section, RO tiles, escaped names and t
   assert.match(html, /data-act="filter-changed" data-idx="0"/);
   // Its fitting date set to today; the carbon block's script gets the filter's name.
   card._filterChanged(0);
+  assert.equal(calls.length, 0, "nothing before the undo expires");
+  card._commit();
   assert.deepEqual(plain(calls.pop()), { domain: "input_datetime", service: "set_datetime", data: { entity_id: "input_datetime.sed_fit", date: new Date().toISOString().slice(0, 10) } });
   assert.equal(calls.length, 0, "a plain flow sensor is not reset");
   card._filterChanged(1);
+  assert.equal(calls.length, 0, "nothing before the undo expires");
+  card._commit();
   assert.deepEqual(plain(calls.pop()), { domain: "script", service: "turn_on", data: { entity_id: "script.carbon_done", variables: { filter: "Carbon block" } } });
   // Without filters nor RO sensors, nothing new shows.
   const plainCard = new WaterSoftenerCard();
@@ -543,6 +548,8 @@ test("filter changed: a counter or a utility meter flow goes back to zero, then 
   card.hass = hass;
   const idx = (type) => card._filters().find((f) => f.type === type).index;
   card._filterChanged(idx("sediment"));
+  assert.equal(calls.length, 0, "nothing before the undo expires");
+  card._commit();
   assert.deepEqual(
     plain(calls.splice(0)).map((c) => [c.domain, c.service, c.data.entity_id]),
     [
@@ -551,6 +558,8 @@ test("filter changed: a counter or a utility meter flow goes back to zero, then 
     ],
   );
   card._filterChanged(idx("carbon"));
+  assert.equal(calls.length, 0, "nothing before the undo expires");
+  card._commit();
   assert.deepEqual(
     plain(calls.splice(0)).map((c) => [c.domain, c.service, c.data.entity_id]),
     [
@@ -567,4 +576,84 @@ test("header art: the softener alone keeps its size, filters and RO widen it", (
   assert.match(svg, /viewBox="0 0 212 68"/);
   assert.equal((svg.match(/class="ws-cart /g) || []).length, 3);
   assert.match(svg, /class="ws-ro"/);
+});
+
+test("filters without a softener: the card is about the first one to change", () => {
+  const day = (d) => new Date(Date.now() - d * DAY).toISOString().slice(0, 10);
+  const draw = (config, states = {}, Card = WaterSoftenerCard) => {
+    const card = new Card();
+    card.setConfig(config);
+    card.hass = hassOf(states, { config: { time_zone: "UTC" } });
+    return card.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, "");
+  };
+  const filter = { type: "other", name: "Cartridge", capacity_l: "input_number.cap", days: "input_number.days", flow: "sensor.l", installed: day(20), stock: "input_number.stock" };
+  const states = { "input_number.cap": st(3, { unit_of_measurement: "m³" }), "input_number.days": st(120), "sensor.l": st(300, { unit_of_measurement: "L" }), "input_number.stock": st(2) };
+  const html = draw({ filters: [filter] }, states);
+  assert.match(html, /class="hdr[^"]* sink"/);
+  assert.doesNotMatch(html, /Salt level|Regenerations|class="scene|SALT/);
+  assert.match(html, /class="name">Cartridge</);
+  assert.match(html, /class="ink">Good</);
+  assert.match(html, /83 % left · 100 days/);
+  assert.match(html, /Life left<\/div>\s*<div class="val">83 %<\/div>\s*<div class="note">of 120 days/);
+  assert.match(html, /in 100 days/);
+  assert.match(html, /300 L<\/div>\s*<div class="note">of 3,000 L/);
+  assert.match(html, /Cartridges in stock<\/div>\s*<div class="val">2</);
+  assert.match(draw({ filters: [filter] }, { ...states, "input_number.stock": st(0) }), /class="pill warn"[\s\S]*No spare cartridge[\s\S]*order one/);
+  const mini = draw({ filters: [filter] }, states, WaterSoftenerMiniCard);
+  assert.match(mini, /class="ring-pct">83%</);
+  assert.match(mini, /100 d[\s\S]*Change on [\s\S]*2 in stock/);
+  // The water meter alone does not make a softener; a salt sensor does.
+  assert.match(draw({ filters: [filter], water_today: "sensor.l" }, states), / sink"/);
+  assert.doesNotMatch(draw({ filters: [filter], salt_level: "sensor.salt" }, states), / sink"/);
+  assert.doesNotMatch(draw({}), / sink"/);
+});
+
+test("filters: own thresholds replace the usual ones, the end always counts", () => {
+  const at = (elapsed, thresholds) => {
+    const installed = new Date(NOW - elapsed * DAY).toISOString().slice(0, 10);
+    return plain(computeFilters(hassOf({ "input_number.warn": st(15) }), { filters: [{ days: 120, installed, thresholds }] }, { now: NOW, tz: "UTC" }))[0].level;
+  };
+  assert.deepEqual([at(50), at(60), at(103), at(120)], ["ok", "soon", "due", "due"]);
+  const days = { soon_days: "input_number.warn" };
+  assert.deepEqual([at(60, days), at(104, days), at(105, days), at(119, days), at(120, days)], ["ok", "ok", "soon", "soon", "due"]);
+  assert.deepEqual([at(100, { soon_life: 20, due_life: 5 }), at(115, { soon_life: 20, due_life: 5 })], ["soon", "due"]);
+});
+
+test("filter changed: shown at once, undone in five seconds, saved when the card goes", () => {
+  const calls = [];
+  const states = { "input_datetime.fit": st("2025-01-01", { has_date: true }), "input_number.stock": st(2), "sensor.l": st(900, { unit_of_measurement: "L" }) };
+  const card = new WaterSoftenerCard();
+  card.setConfig({ filters: [{ name: "Cartridge", capacity_l: 1000, days: 120, flow: "sensor.l", installed: "input_datetime.fit", stock: "input_number.stock" }] });
+  card.hass = hassOf(states, { callService: (domain, service, data) => calls.push([domain, service, data.entity_id, data.value ?? null]), config: { time_zone: "UTC" } });
+  const html = () => card.shadowRoot.innerHTML;
+  assert.match(html(), /class="ink">To change/);
+  card._filterChanged(0);
+  assert.match(html(), /100 % left · 120 days/);
+  assert.match(html(), /Cartridge changed · 1 in stock/);
+  card._undoLast();
+  assert.match(html(), /class="ink">To change/);
+  assert.deepEqual(calls, []);
+  card._filterChanged(0);
+  card.disconnectedCallback();
+  assert.deepEqual(plain(calls.splice(0)), [["input_number", "set_value", "input_number.stock", 1], ["input_datetime", "set_datetime", "input_datetime.fit", null]]);
+  assert.equal(card._undo, null);
+});
+
+test("filter changed: the old state does not flash back before the entities follow", () => {
+  const states = { "input_datetime.fit": st("2025-01-01", { has_date: true }), "input_number.stock": st(2) };
+  const card = new WaterSoftenerCard();
+  card.setConfig({ filters: [{ name: "Cartridge", days: 120, installed: "input_datetime.fit", stock: "input_number.stock" }] });
+  const update = (s) => (card.hass = hassOf(s, { callService: () => {}, config: { time_zone: "UTC" } }));
+  update(states);
+  const shown = () => /class="ink">To change/.test(card.shadowRoot.innerHTML);
+  card._filterChanged(0);
+  card._commit();
+  card._render();
+  assert.equal(shown(), false, "saved, not told by the entities yet");
+  // The stock came first: not taken off twice.
+  update({ ...states, "input_number.stock": st(1) });
+  assert.equal(shown(), false);
+  assert.match(card.shadowRoot.innerHTML, /<div class="val">1<\/div>/);
+  card._settled();
+  assert.equal(shown(), true, "what the entities say in the end");
 });

@@ -33,6 +33,13 @@ export const states = {
   "sensor.sediment_filter_litres": st(1760, { friendly_name: "Sediment filter litres", unit_of_measurement: "L" }),
   "input_datetime.sediment_filter_installed": st("2025-12-01", { friendly_name: "Sediment filter fitted", has_date: true, has_time: false, year: 2025, month: 12, day: 1 }),
   "input_datetime.carbon_filter_installed": st("2025-11-11", { friendly_name: "Carbon block fitted", has_date: true, has_time: false, year: 2025, month: 11, day: 11 }),
+  // A drinking water filter under the sink, without a softener.
+  "sensor.sink_filter_litres": st(412, { friendly_name: "Sink filter litres", unit_of_measurement: "L" }),
+  "input_datetime.sink_filter_installed": st("2026-01-29", { friendly_name: "Sink filter fitted", has_date: true, has_time: false, year: 2026, month: 1, day: 29 }),
+  "input_number.sink_filter_stock": st(2, { friendly_name: "Cartridges in stock", min: 0, max: 10, step: 1 }),
+  "sensor.old_filter_litres": st(2710, { friendly_name: "Sink filter litres", unit_of_measurement: "L" }),
+  "input_datetime.old_filter_installed": st("2025-10-31", { friendly_name: "Sink filter fitted", has_date: true, has_time: false, year: 2025, month: 10, day: 31 }),
+  "input_number.empty_stock": st(0, { friendly_name: "Cartridges in stock", min: 0, max: 10, step: 1 }),
   "sensor.ro_produced_week": st(182, { friendly_name: "RO water this week", unit_of_measurement: "L", meter_period: "weekly" }),
   "sensor.ro_tds_in": st(310, { friendly_name: "TDS in", unit_of_measurement: "ppm" }),
   "sensor.ro_tds_out": st(12, { friendly_name: "TDS out", unit_of_measurement: "ppm" }),
@@ -101,4 +108,14 @@ export const filtersConfig = {
   ro_produced: "sensor.ro_produced_week",
   tds_in: "sensor.ro_tds_in",
   tds_out: "sensor.ro_tds_out",
+};
+
+export const sinkConfig = {
+  name: "Drinking water",
+  filters: [{ type: "carbon", name: "Sink cartridge", capacity_l: 3000, days: 120, flow: "sensor.sink_filter_litres", installed: "input_datetime.sink_filter_installed", stock: "input_number.sink_filter_stock", thresholds: { soon_days: 15 } }],
+};
+
+export const sinkSoonConfig = {
+  ...sinkConfig,
+  filters: [{ ...sinkConfig.filters[0], flow: "sensor.old_filter_litres", installed: "input_datetime.old_filter_installed", stock: "input_number.empty_stock" }],
 };

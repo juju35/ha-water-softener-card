@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 - 2026-12-28
+
+### Features
+- **Filter-only mode**: with `filters` and no softener entity, both cards are about the filters, with the cartridge under the sink in the header, the life left, the date to change it, the litres filtered and the stock (#12).
+- Filters: `days`, and entities for `capacity_l`, `days` and `months` (#12).
+- Filters: `thresholds` (`soon_days`, `soon_life`, `due_days`, `due_life`) and `stock`, with a warning when no cartridge is left (#12).
+- **Filter changed** can be undone for 5 seconds, and is saved after that (#12).
+
 ## 1.3.0 - 2026-12-22
 
 ### Features
