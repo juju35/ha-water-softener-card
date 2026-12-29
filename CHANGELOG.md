@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 - 2026-12-29
 
 ### Fixes
 - **Salt unknown** instead of *Ready* when neither the salt reserve nor the salt alarm answers, while the water is still counted (#2).
