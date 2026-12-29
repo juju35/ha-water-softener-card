@@ -170,7 +170,7 @@ export const STYLE = `
   .tile.clickable:hover { background: color-mix(in srgb, var(--ws-accent) 7%, var(--ws-tile)); }
   .tile.hl { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
   .tile.na .val { color: var(--secondary-text-color); }
-  .tile.na .note { color: color-mix(in srgb, var(--ws-warn) 78%, var(--primary-text-color)); }
+  .tile.na .note, .tile.over .note { color: color-mix(in srgb, var(--ws-warn) 78%, var(--primary-text-color)); }
   .tile .lbl { font-size: 11px; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile.hl .lbl { color: var(--ink, color-mix(in srgb, var(--c) 72%, var(--primary-text-color))); }
   .tile .val { font-size: 18px; font-weight: 700; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

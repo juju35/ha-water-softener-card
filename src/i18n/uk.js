@@ -10,6 +10,8 @@ export default {
   salt_level: "Рівень солі",
   salt_alarm: "Тривога щодо солі",
   salt_check: "Перевірте сіль",
+  st_salt_unknown: "Сіль: немає даних",
+  salt_tank_max: "Бак: макс. {kg} кг",
   salt_reserve_estimated: "Розрахунковий запас солі",
   salt_reserve_declared: "Заявлений запас солі",
   salt_not_weighed: "Не зважено",

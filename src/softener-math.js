@@ -414,6 +414,10 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   const waterUnit = waterField.unit || "L";
   const saltConfigured = !!(levelField.entity || weightField.entity);
   const saltUnavailable = saltConfigured && pct === null && saltKg === null;
+  // Neither the reserve nor the alarm answers: the water still counted does not make the softener ready (#2).
+  const saltUnknown = (saltConfigured || !!alarmField.entity) && pct === null && saltKg === null && !alarmField.available;
+  // More salt than the tank holds, as told by its capacity: one of the two is wrong (#2).
+  const saltOverTank = saltKg !== null && toNum(config.capacity_kg) > 0 && saltKg > capacityKg;
   const regenCount = regensField.value !== null ? Math.round(regensField.value) : hist.regen30dCount > 0 ? hist.regen30dCount : null;
   const regenCountIs30d = regensField.value === null && regenCount !== null;
 
@@ -483,6 +487,9 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   } else if (pct !== null && pct <= warningPct) {
     status = "warn";
     statusText = t(hass, config, "st_salt_low");
+  } else if (saltUnknown) {
+    status = "no_data";
+    statusText = t(hass, config, "st_salt_unknown");
   }
 
   const moreInfoEntity =
@@ -495,6 +502,8 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     saltKg,
     saltConfigured,
     saltUnavailable,
+    saltUnknown,
+    saltOverTank,
     saltSource,
     // Said on the mini card too, in place of its figures.
     saltAlert: saltAlarm || (saltSource !== "measured" && pct !== null && pct <= criticalPct),

@@ -10,6 +10,8 @@ export default {
   salt_level: "Saltnivå",
   salt_alarm: "Saltlarm",
   salt_check: "Kontrollera saltet",
+  st_salt_unknown: "Salt okänt",
+  salt_tank_max: "Behållare: max {kg} kg",
   salt_reserve_estimated: "Uppskattat saltförråd",
   salt_reserve_declared: "Angivet saltförråd",
   salt_not_weighed: "Inte vägt",

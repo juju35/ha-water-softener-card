@@ -566,6 +566,8 @@ export class WaterSoftenerBase extends HTMLElement {
     if (model.pct !== null && !lead) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
     if (model.saltKg !== null) parts.push(`${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg`);
     if (model.isRegenerating && model.powerW !== null) parts.push(`${fmtNum(model.powerW, 0, locale)} W`);
+    // The pill says that the salt is unknown: what is still known goes under the name.
+    if (!parts.length && model.saltUnknown && model.waterValue !== null) parts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
     const sub = parts.length ? parts.join(" · ") : this._tr("st_no_data");
     const entityAttr = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0" title="${esc(this._tr("tap_more_info"))}"` : "";
     const animate = this._config?.animations !== false;
@@ -607,15 +609,17 @@ export class WaterSoftenerBase extends HTMLElement {
   _renderTiles(model, locale) {
     const counted = model.saltSource !== "measured";
     const saltVal =
-      model.pct !== null && !(counted && model.saltKg !== null)
+      model.pct !== null && !((counted || model.saltOverTank) && model.saltKg !== null)
         ? `${fmtNum(model.pct, 0, locale)} %`
         : model.saltKg !== null
-          ? `${fmtNum(model.saltKg, counted && model.saltKg % 1 ? 1 : 0, locale)} kg`
+          ? `${fmtNum(model.saltKg, (counted || model.saltOverTank) && model.saltKg % 1 ? 1 : 0, locale)} kg`
           : "—";
     const saltNote =
       model.saltUnavailable
         ? this._tr("unavailable")
-        : counted
+        : model.saltOverTank
+          ? this._tr("salt_tank_max", { kg: fmtNum(model.capacityKg, model.capacityKg % 1 ? 1 : 0, locale) })
+          : counted
           ? this._tr("salt_not_weighed")
           : model.saltKg !== null && model.pct !== null
           ? `${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg ${this._tr("remaining")}`
@@ -669,7 +673,7 @@ export class WaterSoftenerBase extends HTMLElement {
     // A tile without an entity nor a figure is left out.
     const { alarm } = model.fields;
     const tiles = [
-      (model.saltConfigured || model.pct !== null || model.saltKg !== null) && `<div class="tile${hlSalt}${model.saltUnavailable ? " na" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
+      (model.saltConfigured || model.pct !== null || model.saltKg !== null) && `<div class="tile${hlSalt}${model.saltUnavailable ? " na" : model.saltOverTank ? " over" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
         <div class="lbl">${esc(this._tr(counted ? `salt_reserve_${model.saltSource}` : "salt_level"))}</div>
         <div class="val">${esc(saltVal)}</div>
         <div class="note">${esc(saltNote)}</div>

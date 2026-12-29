@@ -10,6 +10,8 @@ export default {
   salt_level: "Raven soli",
   salt_alarm: "Alarm za sol",
   salt_check: "Preverite sol",
+  st_salt_unknown: "Sol neznana",
+  salt_tank_max: "Posoda: največ {kg} kg",
   salt_reserve_estimated: "Ocenjena zaloga soli",
   salt_reserve_declared: "Navedena zaloga soli",
   salt_not_weighed: "Ni stehtano",

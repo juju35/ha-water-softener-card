@@ -10,6 +10,8 @@ export default {
   salt_level: "Ниво соли",
   salt_alarm: "Аларм за со",
   salt_check: "Проверите со",
+  st_salt_unknown: "Со непозната",
+  salt_tank_max: "Резервоар: макс. {kg} kg",
   salt_reserve_estimated: "Процењена залиха соли",
   salt_reserve_declared: "Пријављена залиха соли",
   salt_not_weighed: "Није мерено",

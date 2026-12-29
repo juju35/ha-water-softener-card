@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **Salt unknown** instead of *Ready* when neither the salt reserve nor the salt alarm answers, while the water is still counted (#2).
+- A reserve above `capacity_kg` is pointed out: the tile shows the weight and what the tank holds (*51 kg*, *Tank: 42 kg max*), no longer 100 % (#2).
+
 ## 1.5.0 - 2026-12-28
 
 ### Features

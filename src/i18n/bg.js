@@ -10,6 +10,8 @@ export default {
   salt_level: "Ниво на сол",
   salt_alarm: "Аларма за сол",
   salt_check: "Проверете солта",
+  st_salt_unknown: "Сол: неизвестно",
+  salt_tank_max: "Резервоар: макс. {kg} kg",
   salt_reserve_estimated: "Приблизителен запас от сол",
   salt_reserve_declared: "Деклариран запас от сол",
   salt_not_weighed: "Не е претеглен",

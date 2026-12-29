@@ -10,6 +10,8 @@ export default {
   salt_level: "Salzstand",
   salt_alarm: "Salzalarm",
   salt_check: "Salz prüfen",
+  st_salt_unknown: "Salzstand unbekannt",
+  salt_tank_max: "Behälter: max. {kg} kg",
   salt_reserve_estimated: "Geschätzter Salzvorrat",
   salt_reserve_declared: "Angegebener Salzvorrat",
   salt_not_weighed: "Nicht gewogen",

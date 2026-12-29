@@ -10,6 +10,8 @@ export default {
   salt_level: "Уровень соли",
   salt_alarm: "Тревога по соли",
   salt_check: "Проверьте соль",
+  st_salt_unknown: "Соль: нет данных",
+  salt_tank_max: "Бак: макс. {kg} кг",
   salt_reserve_estimated: "Расчётный запас соли",
   salt_reserve_declared: "Заявленный запас соли",
   salt_not_weighed: "Не взвешено",
