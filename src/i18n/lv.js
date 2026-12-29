@@ -10,6 +10,8 @@ export default {
   salt_level: "Sāls līmenis",
   salt_alarm: "Sāls trauksme",
   salt_check: "Pārbaudiet sāli",
+  st_salt_unknown: "Sāls nav zināms",
+  salt_tank_max: "Tvertne: maks. {kg} kg",
   salt_reserve_estimated: "Aptuvenais sāls krājums",
   salt_reserve_declared: "Norādītais sāls krājums",
   salt_not_weighed: "Nav svērts",

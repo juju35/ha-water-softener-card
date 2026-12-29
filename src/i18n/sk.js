@@ -10,6 +10,8 @@ export default {
   salt_level: "Hladina soli",
   salt_alarm: "Alarm soli",
   salt_check: "Skontrolujte soľ",
+  st_salt_unknown: "Soľ neznáma",
+  salt_tank_max: "Nádrž: max. {kg} kg",
   salt_reserve_estimated: "Odhadovaná zásoba soli",
   salt_reserve_declared: "Zadaná zásoba soli",
   salt_not_weighed: "Nevážené",

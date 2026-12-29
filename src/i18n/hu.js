@@ -10,6 +10,8 @@ export default {
   salt_level: "Sószint",
   salt_alarm: "Sóriasztás",
   salt_check: "Ellenőrizze a sót",
+  st_salt_unknown: "Só ismeretlen",
+  salt_tank_max: "Tartály: max. {kg} kg",
   salt_reserve_estimated: "Becsült sókészlet",
   salt_reserve_declared: "Megadott sókészlet",
   salt_not_weighed: "Nem mért",

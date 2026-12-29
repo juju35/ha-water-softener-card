@@ -10,6 +10,8 @@ export default {
   salt_level: "Nivo soli",
   salt_alarm: "Alarm za so",
   salt_check: "Proverite so",
+  st_salt_unknown: "So nepoznata",
+  salt_tank_max: "Rezervoar: maks. {kg} kg",
   salt_reserve_estimated: "Procenjena zaliha soli",
   salt_reserve_declared: "Prijavljena zaliha soli",
   salt_not_weighed: "Nije mereno",

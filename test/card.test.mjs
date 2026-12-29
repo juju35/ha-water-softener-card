@@ -689,3 +689,34 @@ test("a declared reserve at zero is to check, and the salt alarm has its own til
   // Nothing configured for them: no empty tile.
   assert.doesNotMatch(tiles, /Autonomy|Last regen|Regenerations/);
 });
+
+test("neither the reserve nor the alarm answers: the salt is unknown, not ready (#2)", () => {
+  const config = { salt_weight: "sensor.kg", salt_alarm: "binary_sensor.alarm", water: "sensor.water" };
+  const hass = (kg, alarm, water = 1420) => hassOf({ "sensor.kg": st(kg, { unit_of_measurement: "kg" }), "binary_sensor.alarm": st(alarm), "sensor.water": st(water, { unit_of_measurement: "L" }) });
+  const model = (h, c = config) => computeSoftenerModel(h, c, null, NOW);
+  for (const away of ["unavailable", "unknown"]) {
+    const m = model(hass(away, away));
+    assert.deepEqual([m.status, m.statusText], ["no_data", "Salt unknown"]);
+  }
+  assert.equal(model(hass("unavailable", "off")).statusText, "Ready", "the alarm still answers");
+  assert.equal(model(hass(20, "unavailable")).statusText, "Ready", "the reserve still answers");
+  assert.equal(model(hass("unavailable", "off"), { salt_weight: "sensor.kg", water: "sensor.water" }).statusText, "Salt unknown", "no alarm set");
+  assert.equal(model(hass(20, "off"), { water: "sensor.water" }).statusText, "Ready", "no salt entity: nothing to know");
+  assert.equal(model(hass("unavailable", "unavailable", "unavailable")).statusText, "No data");
+  const card = new WaterSoftenerCard();
+  card._config = config;
+  card._hass = hass("unavailable", "unavailable");
+  assert.match(card._renderHeader(model(card._hass), "en"), /Salt unknown[\s\S]*<div class="sub">1,420 L</);
+});
+
+test("a reserve above the tank's capacity is pointed out (#2)", () => {
+  const tiles = (kg, config) => {
+    const card = new WaterSoftenerCard();
+    card._config = { salt_weight: "sensor.kg", ...config };
+    card._hass = hassOf({ "sensor.kg": st(kg, { unit_of_measurement: "kg" }) });
+    return card._renderTiles(computeSoftenerModel(card._hass, card._config, null, NOW), "en");
+  };
+  for (const salt_source of ["measured", "declared"]) assert.match(tiles(51, { capacity_kg: 42, salt_source }), /class="tile over[\s\S]*51 kg[\s\S]*Tank: 42 kg max/);
+  assert.match(tiles(42, { capacity_kg: 42 }), /100 %[\s\S]*42 kg left/, "full");
+  assert.doesNotMatch(tiles(80, {}), /Tank:/, "a guessed capacity proves nothing");
+});

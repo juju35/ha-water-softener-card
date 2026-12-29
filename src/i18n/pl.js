@@ -10,6 +10,8 @@ export default {
   salt_level: "Poziom soli",
   salt_alarm: "Alarm soli",
   salt_check: "Sprawdź sól",
+  st_salt_unknown: "Stan soli nieznany",
+  salt_tank_max: "Zbiornik: maks. {kg} kg",
   salt_reserve_estimated: "Szacowany zapas soli",
   salt_reserve_declared: "Zadeklarowany zapas soli",
   salt_not_weighed: "Nieważony",

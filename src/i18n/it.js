@@ -10,6 +10,8 @@ export default {
   salt_level: "Livello sale",
   salt_alarm: "Allarme sale",
   salt_check: "Controllare il sale",
+  st_salt_unknown: "Sale sconosciuto",
+  salt_tank_max: "Serbatoio: max {kg} kg",
   salt_reserve_estimated: "Riserva di sale stimata",
   salt_reserve_declared: "Riserva di sale dichiarata",
   salt_not_weighed: "Non pesata",

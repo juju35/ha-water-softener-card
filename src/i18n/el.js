@@ -10,6 +10,8 @@ export default {
   salt_level: "Στάθμη αλατιού",
   salt_alarm: "Συναγερμός αλατιού",
   salt_check: "Ελέγξτε το αλάτι",
+  st_salt_unknown: "Αλάτι άγνωστο",
+  salt_tank_max: "Δοχείο: έως {kg} kg",
   salt_reserve_estimated: "Εκτιμώμενο απόθεμα αλατιού",
   salt_reserve_declared: "Δηλωμένο απόθεμα αλατιού",
   salt_not_weighed: "Δεν ζυγίστηκε",

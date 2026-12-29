@@ -10,6 +10,8 @@ export default {
   salt_level: "Zoutniveau",
   salt_alarm: "Zoutalarm",
   salt_check: "Controleer het zout",
+  st_salt_unknown: "Zout onbekend",
+  salt_tank_max: "Bak: max. {kg} kg",
   salt_reserve_estimated: "Geschatte zoutvoorraad",
   salt_reserve_declared: "Opgegeven zoutvoorraad",
   salt_not_weighed: "Niet gewogen",

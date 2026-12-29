@@ -10,6 +10,8 @@ export default {
   salt_level: "Nivel sare",
   salt_alarm: "Alarmă sare",
   salt_check: "Verificați sarea",
+  st_salt_unknown: "Sare necunoscută",
+  salt_tank_max: "Rezervor: max. {kg} kg",
   salt_reserve_estimated: "Rezervă de sare estimată",
   salt_reserve_declared: "Rezervă de sare declarată",
   salt_not_weighed: "Necântărită",
