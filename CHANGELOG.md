@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.2 - 2026-12-30
 
 ### Fixes
 - A reserve above `capacity_kg` no longer reads *Ready* and 100 % in the header, nor 100 % on the mini card: both say *Check the salt* and show the weight (#2).
