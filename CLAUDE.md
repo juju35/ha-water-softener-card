@@ -35,6 +35,7 @@ carries the new version, updated together in one commit:
 ## Source layout
 - `src/` holds ES modules (entry `src/index.js`), concatenated in order by `scripts/bundle.mjs` (called by `scripts/build.mjs`) into `dist/water-softener-card.js`.
 - Translations: one file per language in `src/i18n/<lang>.js`, split per language at build by `scripts/i18n-split.mjs` (22 languages: en, fr, de, es, it, nl, pt, pl, sr, sr-Latn, ro, da, sv, bg, ru, uk, hu, sk, cs, sl, lv, el).
+- `npm run build` ends with `scripts/minify.mjs` (esbuild): what is released and captured is minified, never the sources or what the unit tests read.
 
 ## Conventions
 - Prefer YAML over UI configuration; keep configurations minimal; test iteratively.
