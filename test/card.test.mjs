@@ -709,6 +709,30 @@ test("neither the reserve nor the alarm answers: the salt is unknown, not ready 
   assert.match(card._renderHeader(model(card._hass), "en"), /Salt unknown[\s\S]*<div class="sub">1,420 L</);
 });
 
+test("a reserve above the tank's capacity: neither ready nor 100 %, on both cards (#2)", () => {
+  const html = (Card, kg, states = {}, config = {}) => {
+    const card = new Card();
+    card._config = { salt_weight: "sensor.kg", capacity_kg: 42, ...config };
+    card._hass = hassOf({ "sensor.kg": st(kg, { unit_of_measurement: "kg" }), ...states });
+    const model = computeSoftenerModel(card._hass, card._config, null, NOW);
+    return [model, Card === WaterSoftenerCard ? card._renderHeader(model, "en") : String(card._view(model, "en"))];
+  };
+  const [model, header] = html(WaterSoftenerCard, 51);
+  assert.deepEqual([model.status, model.statusText], ["warn", "Check the salt"]);
+  assert.match(header, /<div class="sub">51 kg</);
+  const [, mini] = html(WaterSoftenerMiniCard, 51);
+  assert.match(mini, /ring-pct">51 kg<[\s\S]*Check the salt/);
+  assert.match(mini, /ring-val" stroke-dasharray="0\.0 /);
+  for (const Card of [WaterSoftenerCard, WaterSoftenerMiniCard]) {
+    assert.doesNotMatch(html(Card, 51)[1], /100 ?%/);
+    assert.match(html(Card, 42)[1], /100 ?%/, "full is full");
+  }
+  // What matters more keeps its place
+  const alarm = html(WaterSoftenerCard, 51, { "binary_sensor.alarm": st("on") }, { salt_alarm: "binary_sensor.alarm" })[0];
+  assert.equal(alarm.status, "crit");
+  assert.equal(html(WaterSoftenerCard, 51, { "binary_sensor.run": st("on") }, { regeneration_active: "binary_sensor.run" })[0].status, "regen");
+});
+
 test("a reserve above the tank's capacity is pointed out (#2)", () => {
   const tiles = (kg, config) => {
     const card = new WaterSoftenerCard();
@@ -716,7 +740,7 @@ test("a reserve above the tank's capacity is pointed out (#2)", () => {
     card._hass = hassOf({ "sensor.kg": st(kg, { unit_of_measurement: "kg" }) });
     return card._renderTiles(computeSoftenerModel(card._hass, card._config, null, NOW), "en");
   };
-  for (const salt_source of ["measured", "declared"]) assert.match(tiles(51, { capacity_kg: 42, salt_source }), /class="tile over[\s\S]*51 kg[\s\S]*Tank: 42 kg max/);
+  for (const salt_source of ["measured", "declared"]) assert.match(tiles(51, { capacity_kg: 42, salt_source }), /class="tile[^"]* over[\s\S]*51 kg[\s\S]*Tank: 42 kg max/);
   assert.match(tiles(42, { capacity_kg: 42 }), /100 %[\s\S]*42 kg left/, "full");
   assert.doesNotMatch(tiles(80, {}), /Tank:/, "a guessed capacity proves nothing");
 });
