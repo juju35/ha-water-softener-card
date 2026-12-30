@@ -563,7 +563,8 @@ export class WaterSoftenerBase extends HTMLElement {
     const parts = [];
     if (lead?.life !== null && lead?.life !== undefined) parts.push(`${fmtNum(lead.life * 100, 0, locale)} % ${this._tr("remaining")}`);
     if (lead?.daysLeft > 0) parts.push(`${fmtNum(lead.daysLeft, 0, locale)} ${this._tr("days_unit")}`);
-    if (model.pct !== null && !lead) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
+    // A reserve above the tank is no percentage of it (#2).
+    if (model.pct !== null && !lead && !model.saltOverTank) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
     if (model.saltKg !== null) parts.push(`${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg`);
     if (model.isRegenerating && model.powerW !== null) parts.push(`${fmtNum(model.powerW, 0, locale)} W`);
     // The pill says that the salt is unknown: what is still known goes under the name.
@@ -968,7 +969,8 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
   }
 
   _view(model, locale) {
-    const pctText = model.pct !== null ? `${model.pct}%` : "—";
+    // More than the tank holds: the weight as told, not a full tank (#2).
+    const pctText = model.saltOverTank ? `${fmtNum(model.saltKg, 0, locale)} kg` : model.pct !== null ? `${model.pct}%` : "—";
     const badgeParts = [];
     if (model.saltKg !== null) badgeParts.push(`${fmtNum(model.saltKg, 0, locale)} kg`);
     if (model.autonomyDays !== null) badgeParts.push(`${fmtNum(model.autonomyDays, 0, locale)} ${this._tr("day_short")}`);
@@ -994,7 +996,7 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
       <ha-card class="mini ${model.status}">
         <div class="mini-row">
           <div class="ring-wrap${model.moreInfoEntity ? " clickable" : ""}"${ringAttr}>
-            ${ringGaugeSvg(model.pct)}
+            ${ringGaugeSvg(model.saltOverTank ? null : model.pct)}
             <span class="ring-pct">${esc(pctText)}</span>
           </div>
           <div class="mini-info">

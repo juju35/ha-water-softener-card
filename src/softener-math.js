@@ -490,6 +490,9 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   } else if (saltUnknown) {
     status = "no_data";
     statusText = t(hass, config, "st_salt_unknown");
+  } else if (saltOverTank) {
+    status = "warn";
+    statusText = t(hass, config, "salt_check");
   }
 
   const moreInfoEntity =
@@ -506,7 +509,7 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     saltOverTank,
     saltSource,
     // Said on the mini card too, in place of its figures.
-    saltAlert: saltAlarm || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
+    saltAlert: saltAlarm || saltOverTank || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
     bagSize,
     capacityKg,
     autonomyDays,

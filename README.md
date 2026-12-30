@@ -134,7 +134,7 @@ thresholds:
 | `salt_weight` | — | Both: `input_number` or `sensor` for remaining salt weight (kg) |
 | `salt_source` | `measured` | Both: what the salt entities are worth: `measured` (weighed or gauged in the tank), `estimated`, or `declared` (typed in, then counted down by the device, like a BWT over Bluetooth). With the last two, a reserve at or under the `critical` threshold says *Check the salt* instead of *Out of salt* |
 | `salt_alarm` | — | Both: `binary_sensor` or `input_boolean` of the softener's own salt alarm: a tile of its own, and *Salt alarm* in red when on, whatever the reserve says |
-| `capacity_kg` | `input_number` max or `50` | Both: brine tank capacity (kg), used to derive `%` and update `salt_level` on refill. A reserve above it is pointed out on its tile (*Tank: 42 kg max*) |
+| `capacity_kg` | `input_number` max or `50` | Both: brine tank capacity (kg), used to derive `%` and update `salt_level` on refill. A reserve above it is pointed out: *Check the salt*, the weight instead of 100 %, and *Tank: 42 kg max* on its tile |
 | `bag_size` | `25` | Both: bag weight in kg for the refill drawer presets |
 | `autonomy` | Auto from history | Both: remaining autonomy sensor (days) |
 | `next_refill` | Auto from autonomy | Both: next refill date sensor |
