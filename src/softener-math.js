@@ -340,6 +340,30 @@ export const formatRelativeDays = (hass, config, days) => {
   return t(hass, config, "days_ago", { d: days });
 };
 
+// A duration as a number of seconds, "HH:MM:SS" or { days, hours, minutes, seconds }: in ms, null when there is none.
+const spanMs = (v) => {
+  let s = null;
+  if (typeof v === "number") s = v;
+  else if (typeof v === "string" && v.trim()) s = v.trim().split(":").reduce((n, part) => n * 60 + Number(part), 0);
+  else if (v && typeof v === "object") s = Number(v.days || 0) * 86400 + Number(v.hours || 0) * 3600 + Number(v.minutes || 0) * 60 + Number(v.seconds || 0);
+  return Number.isFinite(s) && s > 0 ? s * 1000 : null;
+};
+
+/** The last reading of the salt (#21): its date (ms, null when not told) — that of `salt_updated`, else of the salt
+ *  sensor's own last report — and whether it is older than `salt_max_age`. Without that option, never. */
+export const saltReading = (hass, config = {}, now = Date.now()) => {
+  const maxAge = spanMs(config.salt_max_age);
+  const own = [config.salt_weight, config.salt_level].filter(isEntityId).map((id) => hass?.states?.[id.trim()]).filter(valid);
+  if (maxAge === null || !own.length) return { at: null, stale: false };
+  let at;
+  if (isEntityId(config.salt_updated)) {
+    const told = hass?.states?.[config.salt_updated.trim()];
+    at = valid(told) && toNum(told.state) === null ? parseDateMs(told.state, now) : null;
+  } else at = Math.min(...own.map((s) => Date.parse(s.last_reported || s.last_updated || "")));
+  if (!Number.isFinite(at)) at = null;
+  return { at, stale: at === null || now - at > maxAge };
+};
+
 // What the salt entities are worth: weighed or gauged in the tank, worked out, or typed in and counted down.
 const SALT_SOURCES = new Set(["measured", "estimated", "declared"]);
 
@@ -386,8 +410,11 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     saltKg = Math.round((pct / 100) * capacityKg * 10) / 10;
   }
 
+  // Too old to be believed: shown as to confirm, and nothing is worked out from it (#21).
+  const { at: saltReadAt, stale: saltStale } = saltReading(hass, config, now);
+
   let autonomyDays = autonomyField.value !== null ? Math.max(0, Math.round(autonomyField.value)) : null;
-  if (autonomyDays === null) {
+  if (autonomyDays === null && !saltStale) {
     if (saltKg !== null && hist.weightPerDay && hist.weightPerDay > 0) {
       autonomyDays = Math.max(0, Math.round(saltKg / hist.weightPerDay));
     } else if (pct !== null && hist.levelPerDay && hist.levelPerDay > 0) {
@@ -417,7 +444,7 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   // Neither the reserve nor the alarm answers: the water still counted does not make the softener ready (#2).
   const saltUnknown = (saltConfigured || !!alarmField.entity) && pct === null && saltKg === null && !alarmField.available;
   // More salt than the tank holds, as told by its capacity: one of the two is wrong (#2).
-  const saltOverTank = saltKg !== null && toNum(config.capacity_kg) > 0 && saltKg > capacityKg;
+  const saltOverTank = !saltStale && saltKg !== null && toNum(config.capacity_kg) > 0 && saltKg > capacityKg;
   const regenCount = regensField.value !== null ? Math.round(regensField.value) : hist.regen30dCount > 0 ? hist.regen30dCount : null;
   const regenCountIs30d = regensField.value === null && regenCount !== null;
 
@@ -472,18 +499,21 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   } else if (saltAlarm) {
     status = "crit";
     statusText = t(hass, config, "salt_alarm");
-  } else if (saltSource !== "measured" && pct !== null && pct <= criticalPct) {
+  } else if (!saltStale && saltSource !== "measured" && pct !== null && pct <= criticalPct) {
     status = "warn";
     statusText = t(hass, config, "salt_check");
-  } else if (pct !== null && pct === 0) {
+  } else if (!saltStale && pct !== null && pct === 0) {
     status = "crit";
     statusText = t(hass, config, "st_empty");
-  } else if (pct !== null && pct <= criticalPct) {
+  } else if (!saltStale && pct !== null && pct <= criticalPct) {
     status = "crit";
     statusText = t(hass, config, "st_salt_critical");
   } else if (isOverdue) {
     status = "warn";
     statusText = t(hass, config, "st_regen_overdue");
+  } else if (saltStale) {
+    status = "no_data";
+    statusText = t(hass, config, "st_salt_confirm");
   } else if (pct !== null && pct <= warningPct) {
     status = "warn";
     statusText = t(hass, config, "st_salt_low");
@@ -508,8 +538,10 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     saltUnknown,
     saltOverTank,
     saltSource,
+    saltStale,
+    saltReadAt,
     // Said on the mini card too, in place of its figures.
-    saltAlert: saltAlarm || saltOverTank || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
+    saltAlert: saltAlarm || saltStale || saltOverTank || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
     bagSize,
     capacityKg,
     autonomyDays,

@@ -30,6 +30,7 @@ import {
   HISTORY_DAYS,
   isEntityId,
   isTruthyState,
+  saltReading,
 } from "./softener-math.js";
 import { STYLE } from "./styles.js";
 
@@ -145,6 +146,7 @@ export class WaterSoftenerBase extends HTMLElement {
       c.salt_level,
       c.salt_weight,
       c.salt_alarm,
+      c.salt_updated,
       c.autonomy,
       c.next_refill,
       c.regenerations,
@@ -186,7 +188,7 @@ export class WaterSoftenerBase extends HTMLElement {
       .join("|");
     // Home Assistant's words for a state come after the states themselves, once its translations are loaded.
     const alarm = h?.states?.[c.salt_alarm];
-    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}|${alarm ? this._stateText({ stateObj: alarm, available: true }) : ""}`;
+    return `${lang(h, c)}|${h?.themes?.darkMode ? 1 : 0}|${states}|${alarm ? this._stateText({ stateObj: alarm, available: true }) : ""}|${saltReading(h, c).stale}`;
   }
 
   _maybeFetchHistory() {
@@ -566,6 +568,7 @@ export class WaterSoftenerBase extends HTMLElement {
     // A reserve above the tank is no percentage of it (#2).
     if (model.pct !== null && !lead && !model.saltOverTank) parts.push(`${fmtNum(model.pct, 0, locale)} %`);
     if (model.saltKg !== null) parts.push(`${fmtNum(model.saltKg, model.saltKg % 1 === 0 ? 0 : 1, locale)} kg`);
+    if (model.saltStale && model.saltReadAt !== null) parts.push(this._tr("salt_read_on", { date: fmtDateShort(model.saltReadAt, locale) }));
     if (model.isRegenerating && model.powerW !== null) parts.push(`${fmtNum(model.powerW, 0, locale)} W`);
     // The pill says that the salt is unknown: what is still known goes under the name.
     if (!parts.length && model.saltUnknown && model.waterValue !== null) parts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
@@ -618,6 +621,8 @@ export class WaterSoftenerBase extends HTMLElement {
     const saltNote =
       model.saltUnavailable
         ? this._tr("unavailable")
+        : model.saltStale
+          ? [this._tr("st_salt_confirm"), model.saltReadAt !== null && this._tr("salt_read_on", { date: fmtDateShort(model.saltReadAt, locale) })].filter(Boolean).join(" · ")
         : model.saltOverTank
           ? this._tr("salt_tank_max", { kg: fmtNum(model.capacityKg, model.capacityKg % 1 ? 1 : 0, locale) })
           : counted
@@ -674,7 +679,7 @@ export class WaterSoftenerBase extends HTMLElement {
     // A tile without an entity nor a figure is left out.
     const { alarm } = model.fields;
     const tiles = [
-      (model.saltConfigured || model.pct !== null || model.saltKg !== null) && `<div class="tile${hlSalt}${model.saltUnavailable ? " na" : model.saltOverTank ? " over" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
+      (model.saltConfigured || model.pct !== null || model.saltKg !== null) && `<div class="tile${hlSalt}${model.saltUnavailable || model.saltStale ? " na" : model.saltOverTank ? " over" : ""}${model.moreInfoEntity ? " clickable" : ""}"${this._moreInfoAttr(model.moreInfoEntity)}>
         <div class="lbl">${esc(this._tr(counted ? `salt_reserve_${model.saltSource}` : "salt_level"))}</div>
         <div class="val">${esc(saltVal)}</div>
         <div class="note">${esc(saltNote)}</div>
@@ -979,6 +984,7 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
     const statusBadge = model.isRegenerating || model.saltAlert ? model.statusText : badgeParts.join(" · ") || model.statusText;
 
     const subParts = [];
+    if (model.saltStale && model.saltReadAt !== null) subParts.push(this._tr("salt_read_on", { date: fmtDateShort(model.saltReadAt, locale) }));
     if (model.lastRegenDays !== null) subParts.push(`${this._tr("last_regen_short")}: ${formatRelativeDays(this._hass, this._config, model.lastRegenDays)}`);
     if (model.waterValue !== null) subParts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
     else if (model.waterUnavailable) subParts.push(`${this._tr("water_short")}: —`);
@@ -996,7 +1002,7 @@ export class WaterSoftenerMiniCard extends WaterSoftenerBase {
       <ha-card class="mini ${model.status}">
         <div class="mini-row">
           <div class="ring-wrap${model.moreInfoEntity ? " clickable" : ""}"${ringAttr}>
-            ${ringGaugeSvg(model.saltOverTank ? null : model.pct)}
+            ${ringGaugeSvg(model.saltOverTank || model.saltStale ? null : model.pct)}
             <span class="ring-pct">${esc(pctText)}</span>
           </div>
           <div class="mini-info">

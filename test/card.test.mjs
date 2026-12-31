@@ -744,3 +744,61 @@ test("a reserve above the tank's capacity is pointed out (#2)", () => {
   assert.match(tiles(42, { capacity_kg: 42 }), /100 %[\s\S]*42 kg left/, "full");
   assert.doesNotMatch(tiles(80, {}), /Tank:/, "a guessed capacity proves nothing");
 });
+
+test("salt_max_age: a reserve read too long ago is to confirm, not empty (#21)", () => {
+  const ago = (days) => new Date(NOW - days * DAY).toISOString();
+  const model = (kg, days, config = {}, states = {}, rows = null) =>
+    computeSoftenerModel(
+      hassOf({ "sensor.kg": { ...st(kg, { unit_of_measurement: "kg" }), last_updated: ago(days) }, "binary_sensor.alarm": st("off"), ...states }),
+      { salt_weight: "sensor.kg", capacity_kg: 50, salt_alarm: "binary_sensor.alarm", ...config },
+      rows,
+      NOW,
+    );
+  const told = (m) => [m.status, m.statusText, m.saltStale];
+  assert.deepEqual(told(model(0, 5)), ["crit", "Out of salt", false], "no limit by default");
+  for (const salt_max_age of [172800, "172800", "48:00:00", { days: 2 }]) {
+    assert.deepEqual(told(model(0, 5, { salt_max_age })), ["no_data", "Salt to confirm", true], JSON.stringify(salt_max_age));
+    assert.deepEqual(told(model(0, 1, { salt_max_age })), ["crit", "Out of salt", false]);
+  }
+  for (const salt_max_age of [0, "", "often", null, {}]) assert.equal(model(0, 5, { salt_max_age }).saltStale, false);
+  const limit = { salt_max_age: { days: 2 } };
+  // Low, above the tank, declared: the same
+  for (const [kg, more] of [[10, {}], [80, {}], [0, { salt_source: "declared" }], [40, {}]]) assert.equal(model(kg, 5, { ...limit, ...more }).statusText, "Salt to confirm");
+  // The same value reported again is a reading
+  assert.equal(model(0, 5, limit, { "sensor.kg": { ...st(0), last_updated: ago(5), last_reported: ago(0) } }).saltStale, false);
+  // The date of another entity, whatever the sensor says; one that tells no date proves nothing
+  const dated = { ...limit, salt_updated: "sensor.read" };
+  assert.equal(model(0, 0, dated, { "sensor.read": st(ago(5)) }).saltStale, true);
+  assert.equal(model(0, 5, dated, { "sensor.read": st(ago(1)) }).saltStale, false);
+  for (const s of ["unavailable", "12", "soon"]) assert.deepEqual([model(0, 0, dated, { "sensor.read": st(s) }).saltStale, model(0, 0, dated, { "sensor.read": st(s) }).saltReadAt], [true, null], s);
+  // An active alarm, a regeneration and an overdue one keep their place; no reserve at all is unknown
+  assert.equal(model(0, 5, limit, { "binary_sensor.alarm": st("on") }).statusText, "Salt alarm");
+  assert.equal(model(0, 5, { ...limit, regeneration_overdue: "binary_sensor.late" }, { "binary_sensor.late": st("on") }).status, "warn");
+  assert.equal(model("unavailable", 5, limit).saltStale, false);
+  // No autonomy from an old reserve; the softener's own is still shown
+  const rows = { "sensor.kg": [30, 25, 20].map((s, i) => ({ s: String(s), lu: (NOW - (25 - i * 5) * DAY) / 1000 })) };
+  assert.ok(model(20, 5, {}, {}, rows).autonomyDays > 0);
+  assert.equal(model(20, 5, limit, {}, rows).autonomyDays, null);
+  assert.equal(model(20, 5, { ...limit, autonomy: "sensor.left" }, { "sensor.left": st(9) }, rows).autonomyDays, 9);
+
+  const old = model(0, 5, limit);
+  const full = new WaterSoftenerCard();
+  full._config = limit;
+  full._hass = hassOf();
+  assert.match(full._renderTiles(old, "en"), /class="tile na[\s\S]*Salt to confirm · Last reading Feb 13/);
+  assert.match(full._renderHeader(old, "en"), /Salt to confirm[\s\S]*Last reading Feb 13/);
+  const mini = new WaterSoftenerMiniCard();
+  mini._config = limit;
+  mini._hass = hassOf();
+  assert.match(String(mini._view(old, "en")), /Salt to confirm[\s\S]*Last reading Feb 13/);
+  // The card is drawn again once the reading gets too old
+  full._hass = hassOf({ "sensor.kg": { ...st(3), last_updated: new Date(Date.now() - 60000).toISOString() } });
+  const drawn = [3600, 5].map((salt_max_age) => {
+    full._config = { salt_weight: "sensor.kg", salt_max_age };
+    return full._signature();
+  });
+  assert.notEqual(...drawn);
+  const ed = new WaterSoftenerCardEditor();
+  assert.deepEqual(plain(ed._unflatten({ ...ed._flatten({}), salt_max_age: { days: 0, hours: 0, minutes: 0, seconds: 0 } })), {});
+  assert.deepEqual(plain(ed._unflatten({ ...ed._flatten({}), salt_max_age: { days: 2, hours: 0 } })), { salt_max_age: { days: 2, hours: 0 } });
+});
