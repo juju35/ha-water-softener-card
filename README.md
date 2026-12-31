@@ -12,6 +12,9 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-water-softener-card/main/images/icon.svg" alt="Water Softener Card" width="120"></p>
 
+<p align="center">💛 <b>Free and open source.</b> Support my work with a coffee or a <a href="https://github.com/juju35/ha-water-softener-card">star on GitHub ⭐</a><br>
+<a href="https://buymeacoffee.com/julienstep9"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="36"></a></p>
+
 Illustrated Lovelace cards for Home Assistant to track a **water softener** — even non-connected ones monitored with a smart plug and salt helpers: a stylized brine tank with a salt bed that empties as salt is consumed, salt autonomy and next refill date, last regeneration and average interval, treated water and regeneration count, a 30-day regeneration strip, live regeneration animation, and a one-tap refill drawer.
 
 The cards work both with your own template sensors **and autonomously** from Home Assistant history — give them a smart plug's `power` sensor (or `regeneration_active` / `regenerations`) and a salt helper (`salt_weight` or `salt_level`), and they derive the 30-day regeneration strip, last regeneration, average interval and salt autonomy automatically.
