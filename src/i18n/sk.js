@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Vzhľad a správanie",
   ed_icon: "Vlastná ikona",
   ed_show_history: "30-dňový pás",
-  ed_animations: "Animácie regenerácie",
+  ed_animations: "Animácie",
   ed_compact: "Kompaktný režim",
   ed_zoom: "Tlačidlo zväčšenia",
   ed_illustration_theme: "Téma ilustrácie",

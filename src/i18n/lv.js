@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Izskats un uzvedība",
   ed_icon: "Pielāgota ikona",
   ed_show_history: "30 dienu josla",
-  ed_animations: "Reģenerācijas animācijas",
+  ed_animations: "Animācijas",
   ed_compact: "Kompaktais režīms",
   ed_zoom: "Izvēršanas poga",
   ed_illustration_theme: "Ilustrācijas motīvs",

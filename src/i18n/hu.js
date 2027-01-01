@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Megjelenés és viselkedés",
   ed_icon: "Egyéni ikon",
   ed_show_history: "30 napos sáv",
-  ed_animations: "Regenerálási animációk",
+  ed_animations: "Animációk",
   ed_compact: "Kompakt mód",
   ed_zoom: "Nagyítás gomb",
   ed_illustration_theme: "Illusztráció témája",

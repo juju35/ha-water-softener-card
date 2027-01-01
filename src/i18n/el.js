@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Εμφάνιση & συμπεριφορά",
   ed_icon: "Προσαρμοσμένο εικονίδιο",
   ed_show_history: "Λωρίδα 30 ημερών",
-  ed_animations: "Κινούμενα σχέδια αναγέννησης",
+  ed_animations: "Κινούμενα σχέδια",
   ed_compact: "Συμπαγής λειτουργία",
   ed_zoom: "Κουμπί μεγέθυνσης",
   ed_illustration_theme: "Θέμα εικονογράφησης",

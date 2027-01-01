@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Wygląd i zachowanie",
   ed_icon: "Własna ikona",
   ed_show_history: "Pasek 30 dni",
-  ed_animations: "Animacje regeneracji",
+  ed_animations: "Animacje",
   ed_compact: "Tryb kompaktowy",
   ed_zoom: "Przycisk powiększenia",
   ed_illustration_theme: "Motyw ilustracji",

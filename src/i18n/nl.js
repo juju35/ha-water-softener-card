@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Weergave & gedrag",
   ed_icon: "Aangepast pictogram",
   ed_show_history: "30-daagse regeneratiebalk",
-  ed_animations: "Regeneratie-animaties",
+  ed_animations: "Animaties",
   ed_compact: "Compacte modus",
   ed_zoom: "Uitklapknop",
   ed_illustration_theme: "Illustratiethema",

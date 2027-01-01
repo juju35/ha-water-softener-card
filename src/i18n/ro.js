@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Aspect și comportament",
   ed_icon: "Pictogramă personalizată",
   ed_show_history: "Bandă 30 zile",
-  ed_animations: "Animații regenerare",
+  ed_animations: "Animații",
   ed_compact: "Mod compact",
   ed_zoom: "Buton extindere",
   ed_illustration_theme: "Temă ilustrație",

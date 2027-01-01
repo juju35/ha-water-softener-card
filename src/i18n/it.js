@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Aspetto e comportamento",
   ed_icon: "Icona personalizzata",
   ed_show_history: "Barra 30 giorni",
-  ed_animations: "Animazioni rigenerazione",
+  ed_animations: "Animazioni",
   ed_compact: "Modalità compatta",
   ed_zoom: "Pulsante espandi",
   ed_illustration_theme: "Tema illustrazione",

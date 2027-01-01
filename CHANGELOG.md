@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2 - 2027-01-01
+
+### Fixes
+- **`animations: false`** stops everything that moves in the card: its transitions too, and what still moved outside the illustrated header. Its states and its buttons stay.
+
 ## 1.6.1 - 2027-01-01
 
 ### Fixes
