@@ -68,7 +68,8 @@ export class WaterSoftenerEditorBase extends HTMLElement {
     delete out.device_id;
 
     for (const [k, v] of Object.entries(out)) {
-      if (v === "" || v === undefined || v === null || (k in defaults && v === defaults[k])) delete out[k];
+      // The duration field gives zeros once emptied.
+      if ((k === "salt_max_age" && v && typeof v === "object" && !Object.values(v).some(Number)) || v === "" || v === undefined || v === null || (k in defaults && v === defaults[k])) delete out[k];
     }
 
     if (refillScript) {
@@ -97,6 +98,8 @@ export class WaterSoftenerEditorBase extends HTMLElement {
         selector: { select: { mode: "dropdown", options: ["measured", "estimated", "declared"].map((value) => ({ value, label: tr(`salt_source_${value}`) })) } },
       },
       { name: "salt_alarm", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
+      { name: "salt_updated", selector: { entity: { domain: ["sensor", "input_datetime"] } } },
+      { name: "salt_max_age", selector: { duration: { enable_day: true } } },
       { name: "power", selector: { entity: { domain: "sensor" } } },
       { name: "water", selector: { entity: { domain: "sensor" } } },
       {

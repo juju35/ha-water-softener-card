@@ -1,6 +1,6 @@
 // README screenshots (PNG) and animations (GIF) rendered by scripts/screenshots.mjs into screenshots/.
 // Every capture has a twin in the opposite theme showing the exact same state.
-import { baseConfig, critConfig, declaredConfig, filtersConfig, regenConfig, sinkConfig, sinkSoonConfig, warnConfig } from "./mock-states.mjs";
+import { baseConfig, confirmConfig, critConfig, declaredConfig, filtersConfig, regenConfig, sinkConfig, sinkSoonConfig, warnConfig } from "./mock-states.mjs";
 
 const pair = (base, other = "dark") => [
   { ...base, theme: other === "dark" ? "light" : "dark" },
@@ -12,6 +12,7 @@ export const shots = [
   ...pair({ file: "card-warn", type: "water-softener-card", width: 460, config: warnConfig }),
   ...pair({ file: "card-crit", type: "water-softener-card", width: 460, config: critConfig }),
   ...pair({ file: "card-declared", type: "water-softener-card", width: 460, config: declaredConfig }),
+  ...pair({ file: "card-confirm", type: "water-softener-card", width: 460, config: confirmConfig }),
   ...pair({ file: "card-regen", type: "water-softener-card", width: 460, config: regenConfig }),
   ...pair({ file: "card-filters", type: "water-softener-card", width: 460, config: filtersConfig }),
   ...pair({ file: "filter-only", type: "water-softener-card", width: 460, config: sinkConfig }),

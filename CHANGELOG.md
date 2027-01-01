@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2027-01-01
+
+### Features
+- **Age of the salt reading**: with `salt_max_age`, a reserve read too long ago is shown as *Salt to confirm*, with the date of the last reading, in place of *Out of salt* or *Low salt*; no autonomy is worked out from it. `salt_updated` takes the date from another entity. An active salt alarm still comes first. On both cards and in the visual editor (#21).
 
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
