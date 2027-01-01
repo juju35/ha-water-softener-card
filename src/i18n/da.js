@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Udseende & adfærd",
   ed_icon: "Brugerdefineret ikon",
   ed_show_history: "30-dages regenereringsstribe",
-  ed_animations: "Regenereringsanimationer",
+  ed_animations: "Animationer",
   ed_compact: "Kompakt tilstand",
   ed_zoom: "Udvid-knap",
   ed_illustration_theme: "Illustrationstema",

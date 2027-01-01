@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Appearance & behaviour",
   ed_icon: "Custom icon",
   ed_show_history: "30-day regeneration strip",
-  ed_animations: "Regeneration animations",
+  ed_animations: "Animations",
   ed_compact: "Compact mode",
   ed_zoom: "Expand button",
   ed_illustration_theme: "Illustration theme",

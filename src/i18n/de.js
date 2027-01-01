@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Darstellung & Verhalten",
   ed_icon: "Eigenes Symbol",
   ed_show_history: "30-Tage-Regenerationsleiste",
-  ed_animations: "Regenerationsanimationen",
+  ed_animations: "Animationen",
   ed_compact: "Kompaktmodus",
   ed_zoom: "Erweitern-Taste",
   ed_illustration_theme: "Illustrations-Design",

@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Apariencia y comportamiento",
   ed_icon: "Icono personalizado",
   ed_show_history: "Franja de 30 días",
-  ed_animations: "Animaciones de regeneración",
+  ed_animations: "Animaciones",
   ed_compact: "Modo compacto",
   ed_zoom: "Botón expandir",
   ed_illustration_theme: "Tema de ilustración",

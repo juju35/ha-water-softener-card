@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Videz in vedenje",
   ed_icon: "Ikona po meri",
   ed_show_history: "30-dnevni trak",
-  ed_animations: "Animacije regeneracije",
+  ed_animations: "Animacije",
   ed_compact: "Kompaktni način",
   ed_zoom: "Gumb za povečavo",
   ed_illustration_theme: "Tema ilustracije",

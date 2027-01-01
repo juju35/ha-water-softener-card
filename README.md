@@ -169,7 +169,7 @@ thresholds:
 | `thresholds` | `30` / `15` | Both: `{ warning: 30, critical: 15 }` salt % thresholds |
 | `icon` | Water droplet | Both: custom MDI icon (e.g. `mdi:water-sync`) |
 | `show_history` | `true` | Both: show the 30-day regeneration dot-strip timeline |
-| `animations` | `true` | Both: animate water droplets and valve indicator during regeneration |
+| `animations` | `true` | Both: animate water droplets and valve indicator during regeneration. `false` stops everything that moves in this card, its transitions too |
 | `compact` | `false` | Full card: hide the 30-day strip for a shorter card |
 | `illustration_theme` | `auto` | Both: `auto` (follow Home Assistant's theme), `day` or `night` |
 | `language` | Home Assistant's | Both: override the card language (22 languages) |

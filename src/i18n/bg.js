@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Изглед и поведение",
   ed_icon: "Потребителска икона",
   ed_show_history: "Лента за 30 дни",
-  ed_animations: "Анимации при регенерация",
+  ed_animations: "Анимации",
   ed_compact: "Компактен режим",
   ed_zoom: "Бутон за разширяване",
   ed_illustration_theme: "Тема на илюстрацията",

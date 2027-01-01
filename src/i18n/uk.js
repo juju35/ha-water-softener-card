@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Вигляд і поведінка",
   ed_icon: "Власна іконка",
   ed_show_history: "Смуга за 30 днів",
-  ed_animations: "Анімації регенерації",
+  ed_animations: "Анімації",
   ed_compact: "Компактний режим",
   ed_zoom: "Кнопка розгортання",
   ed_illustration_theme: "Тема ілюстрації",

@@ -85,7 +85,7 @@ export default {
   ed_appearance: "Utseende & beteende",
   ed_icon: "Anpassad ikon",
   ed_show_history: "30-dagars regenereringsrad",
-  ed_animations: "Regenereringsanimationer",
+  ed_animations: "Animationer",
   ed_compact: "Kompakt läge",
   ed_zoom: "Expandera-knapp",
   ed_illustration_theme: "Illustrationstema",
