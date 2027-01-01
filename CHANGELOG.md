@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 - 2027-01-01
+
+### Fixes
+- **Header icon**: the card now shows a Material Design icon, as on the other cards.
+
 ## 1.6.0 - 2027-01-01
 
 ### Features
