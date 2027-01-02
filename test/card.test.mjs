@@ -802,3 +802,74 @@ test("salt_max_age: a reserve read too long ago is to confirm, not empty (#21)",
   assert.deepEqual(plain(ed._unflatten({ ...ed._flatten({}), salt_max_age: { days: 0, hours: 0, minutes: 0, seconds: 0 } })), {});
   assert.deepEqual(plain(ed._unflatten({ ...ed._flatten({}), salt_max_age: { days: 2, hours: 0 } })), { salt_max_age: { days: 2, hours: 0 } });
 });
+
+test("salt_valid: a reserve its sensor does not confirm is to check, a confirmed zero stays a zero (#21)", () => {
+  const ago = (days) => new Date(NOW - days * DAY).toISOString();
+  const base = { salt_weight: "sensor.kg", capacity_kg: 50, salt_valid: "binary_sensor.valid" };
+  const hass = (kg, validity, states = {}) => hassOf({ "sensor.kg": st(kg, { unit_of_measurement: "kg" }), ...(validity === null ? {} : { "binary_sensor.valid": st(validity) }), ...states });
+  const model = (kg, validity, config = {}, states = {}, rows = null) => computeSoftenerModel(hass(kg, validity, states), { ...base, ...config }, rows, NOW);
+  const told = (m) => [m.status, m.statusText, m.pct, m.saltKg];
+  assert.deepEqual(told(model(0, "on")), ["crit", "Out of salt", 0, 0]);
+  assert.deepEqual(told(model(0, "off", { salt_valid: undefined })), ["crit", "Out of salt", 0, 0], "no option, no change");
+  for (const validity of ["off", "unavailable", "unknown", null]) {
+    for (const [kg, more] of [[0, {}], [10, {}], [40, {}], [80, {}], [0, { salt_source: "declared" }]]) assert.deepEqual(told(model(kg, validity, more)), ["no_data", "To check", null, null], `${validity} ${kg}`);
+  }
+  // Without a salt entity there is no reading to check; nothing read at all is still no data
+  assert.equal(model(0, "off", { salt_weight: undefined, water: "sensor.water" }, { "sensor.water": st(5) }).statusText, "Ready");
+  assert.equal(model("unavailable", "unavailable").statusText, "No data");
+  // Together with the age: not confirmed comes first, confirmed but old is still to confirm
+  const old = { salt_updated: "sensor.read", salt_max_age: { days: 2 } };
+  const read = { "sensor.read": st(ago(5)) };
+  assert.equal(model(0, "off", old, read).statusText, "To check");
+  assert.equal(model(0, "on", old, read).statusText, "Salt to confirm");
+  // The alarm speaks first in both cases, a regeneration and an overdue one keep their place
+  for (const validity of ["on", "off"]) assert.equal(model(0, validity, { salt_alarm: "binary_sensor.alarm" }, { "binary_sensor.alarm": st("on") }).statusText, "Salt alarm");
+  assert.equal(model(0, "off", { regeneration_active: "binary_sensor.run" }, { "binary_sensor.run": st("on") }).status, "regen");
+  assert.equal(model(0, "off", { regeneration_overdue: "binary_sensor.late" }, { "binary_sensor.late": st("on") }).status, "warn");
+
+  const shown = (Card, validity, more = {}, states = {}) => {
+    const card = new Card();
+    card._config = { ...base, ...more };
+    card._hass = hass(0, validity, states);
+    return String(card._view(computeSoftenerModel(card._hass, card._config, null, NOW), "en"));
+  };
+  const full = shown(WaterSoftenerCard, "off");
+  assert.match(full, /To check[\s\S]*<div class="sub">Salt unknown<[\s\S]*class="tile na[\s\S]*<div class="val">—<\/div>\s*<div class="note">To check</);
+  assert.doesNotMatch(full, /0 %|0 kg|Autonomy/);
+  assert.match(shown(WaterSoftenerCard, "off", old, read), /class="note">To check · Last reading Feb 13</);
+  assert.match(shown(WaterSoftenerCard, "off", { salt_alarm: "binary_sensor.alarm" }, { "binary_sensor.alarm": st("on") }), /class="ink">Salt alarm<[\s\S]*class="note">To check</);
+  const mini = shown(WaterSoftenerMiniCard, "off");
+  assert.match(mini, /ring-val" stroke-dasharray="0\.0 [\s\S]*ring-pct">—<[\s\S]*To check/);
+  assert.match(shown(WaterSoftenerMiniCard, "on"), /ring-pct">0%<[\s\S]*Out of salt/);
+
+  // Drawn again when the sensor changes
+  const card = new WaterSoftenerCard();
+  card._config = base;
+  const drawn = ["on", "off"].map((validity) => {
+    card._hass = hass(0, validity);
+    return card._signature();
+  });
+  assert.notEqual(...drawn);
+  const names = (fields) => fields.flatMap((f) => (f.schema ? names(f.schema) : f));
+  for (const Editor of [WaterSoftenerCardEditor, WaterSoftenerMiniCardEditor]) {
+    const ed = new Editor();
+    assert.deepEqual(plain(names(ed._schema()).find((f) => f.name === "salt_valid")?.selector), { entity: { domain: "binary_sensor" } });
+  }
+});
+
+test("salt_valid: false zeros of the history are no salt used (#21)", () => {
+  const at = (days, s = 0) => (NOW - days * DAY) / 1000 + s;
+  const base = { salt_weight: "sensor.kg", capacity_kg: 50, salt_valid: "binary_sensor.valid", autonomy: "" };
+  const days = (validity, rows, state = "on") =>
+    computeSoftenerModel(hassOf({ "sensor.kg": st(20), "binary_sensor.valid": st(state) }), base, { "sensor.kg": rows.map(([s, lu]) => ({ s, lu })), ...(validity ? { "binary_sensor.valid": validity.map(([s, lu]) => ({ s, lu })) } : {}) }, NOW).autonomyDays;
+  const real = [["30", at(20)], ["25", at(10)], ["20", at(1)]];
+  const failed = [["30", at(20)], ["0", at(15)], ["30", at(14)], ["25", at(10)], ["20", at(1)]];
+  assert.equal(days(null, real), 40);
+  assert.equal(days(null, failed), 10);
+  for (const away of ["off", "unavailable", "unknown"]) {
+    // The sensor tells a moment after the level
+    assert.equal(days([["on", at(25)], [away, at(15, 2)], ["on", at(14)]], failed), 40, away);
+  }
+  assert.equal(days([["on", at(12)]], real), 40, "older than the sensor: kept");
+  assert.equal(days([["on", at(25)], ["off", at(0.5)]], real, "off"), null, "not confirmed now: no autonomy");
+});

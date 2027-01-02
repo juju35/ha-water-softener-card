@@ -139,6 +139,7 @@ thresholds:
 | `salt_alarm` | — | Both: `binary_sensor` or `input_boolean` of the softener's own salt alarm: a tile of its own, and *Salt alarm* in red when on, whatever the reserve says |
 | `salt_updated` | the salt sensor's last report | Both: entity holding the date of the last reliable salt reading (`sensor` or `input_datetime`), when the salt comes from another source than the rest. Used with `salt_max_age` |
 | `salt_max_age` | — (no limit) | Both: how long a salt reading is worth, in seconds, as `HH:MM:SS` or as `days: 2`. Older, or without a date in `salt_updated`, the reserve is greyed as *Salt to confirm* with the date of the last reading, and no autonomy is worked out from it. An active `salt_alarm` still comes first |
+| `salt_valid` | — | Both: `binary_sensor` telling whether the salt reading is valid. `on`: it is, a zero included. Anything else (`off`, unavailable, unknown, missing): the reserve is *To check*, without its figure nor a low salt alert, and it is left out of the autonomy. It comes before *Salt to confirm*; an active `salt_alarm` comes first |
 | `capacity_kg` | `input_number` max or `50` | Both: brine tank capacity (kg), used to derive `%` and update `salt_level` on refill. A reserve above it is pointed out: *Check the salt*, the weight instead of 100 %, and *Tank: 42 kg max* on its tile |
 | `bag_size` | `25` | Both: bag weight in kg for the refill drawer presets |
 | `autonomy` | Auto from history | Both: remaining autonomy sensor (days) |
@@ -278,6 +279,7 @@ A filter is **to change** (red, the banner at the top of the card, its cartridge
 - **Salt & autonomy**: reads `salt_level` and `salt_weight` (deriving one from the other via `capacity_kg` when needed). If `autonomy` and `next_refill` are omitted, the card derives daily salt consumption from decreases in `salt_weight` / `salt_level` history (ignoring refills) to estimate remaining days and next refill date.
 - **Salt unknown**: when neither the reserve nor `salt_alarm` answers, the status is *Salt unknown*, even if the water is still counted
 - **Salt to confirm**: 0 kg read just now and 0 kg kept for days are not the same. With `salt_max_age`, an old reading no longer says *Out of salt*, only that it is to confirm
+- **To check**: a gateway may publish a fresh zero when it failed to read the tank. With `salt_valid`, only a reading confirmed by that sensor counts, in the history too (readings older than the sensor's own history are kept)
 - **Filters**: each filter's life left is the lower of `1 − flow / capacity_l` and `1 − days since installed / days` (`days`, else `months × 30.44`); its end date is the earlier of `installed` plus that lifetime and today plus the litres left at its average rate since it was fitted. Days are calendar days in Home Assistant's time zone.
 - **Refill & more-info**: tapping the brine tank illustration, header badge or salt tile opens Home Assistant's `more-info` dialog for the salt entity. Tapping **I refilled** opens the inline kg/bag selector; confirming either calls `refill_action` (passing `{ kg, bags }` to scripts) or updates writable `input_number` helpers directly with a 5-second undo bar.
 

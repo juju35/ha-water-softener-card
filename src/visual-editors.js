@@ -100,6 +100,7 @@ export class WaterSoftenerEditorBase extends HTMLElement {
       { name: "salt_alarm", selector: { entity: { domain: ["binary_sensor", "input_boolean"] } } },
       { name: "salt_updated", selector: { entity: { domain: ["sensor", "input_datetime"] } } },
       { name: "salt_max_age", selector: { duration: { enable_day: true } } },
+      { name: "salt_valid", selector: { entity: { domain: "binary_sensor" } } },
       { name: "power", selector: { entity: { domain: "sensor" } } },
       { name: "water", selector: { entity: { domain: "sensor" } } },
       {

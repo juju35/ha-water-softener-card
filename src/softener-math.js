@@ -70,6 +70,21 @@ export const normalizeHistoryRows = (rows) =>
     .filter((p) => Number.isFinite(p.ts) && p.raw !== undefined && p.raw !== null && !["unknown", "unavailable", ""].includes(String(p.raw)))
     .sort((a, b) => a.ts - b.ts);
 
+// The history of a salt entity, without what `salt_valid` did not confirm: a false zero is no salt used (#21). The two
+// sensors may change a moment apart; before the first known validity, the readings are kept.
+const SALT_VALID_LAG_MS = 5000;
+const saltPoints = (rowsByEntity, config, entity) => {
+  if (!isEntityId(entity)) return [];
+  const pts = normalizeHistoryRows(rowsByEntity?.[entity.trim()]);
+  const told = isEntityId(config.salt_valid) ? rowsByEntity?.[config.salt_valid.trim()] : null;
+  if (!told?.length) return pts;
+  const validity = told
+    .map((r) => ({ ts: r.lu !== undefined ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed || ""), on: (r.s ?? r.state) === "on" }))
+    .filter((v) => Number.isFinite(v.ts))
+    .sort((a, b) => a.ts - b.ts);
+  return pts.filter((p) => validity.findLast((v) => v.ts <= p.ts + SALT_VALID_LAG_MS)?.on !== false);
+};
+
 const mergeCloseEvents = (timestamps, mergeMs = REGEN_MERGE_MS) => {
   const out = [];
   for (const ts of timestamps) {
@@ -318,8 +333,8 @@ export const analyzeSoftenerHistory = (rowsByEntity = {}, config = {}, { now = D
     avgIntervalDays = Math.round((span / (regenEvents.length - 1) / DAY_MS) * 10) / 10;
   }
 
-  const weightPts = isEntityId(config.salt_weight) ? normalizeHistoryRows(rowsByEntity[config.salt_weight.trim()]) : [];
-  const levelPts = isEntityId(config.salt_level) ? normalizeHistoryRows(rowsByEntity[config.salt_level.trim()]) : [];
+  const weightPts = saltPoints(rowsByEntity, config, config.salt_weight);
+  const levelPts = saltPoints(rowsByEntity, config, config.salt_level);
   const weightPerDay = computeSaltConsumptionRate(weightPts, now);
   const levelPerDay = computeSaltConsumptionRate(levelPts, now);
 
@@ -363,6 +378,10 @@ export const saltReading = (hass, config = {}, now = Date.now()) => {
   if (!Number.isFinite(at)) at = null;
   return { at, stale: at === null || now - at > maxAge };
 };
+
+/** Whether `salt_valid` does not confirm the salt reading: only its `on` does. Without that option, never (#21). */
+const saltNotValid = (hass, config) =>
+  !!config.salt_valid && [config.salt_weight, config.salt_level].some(isEntityId) && hass?.states?.[String(config.salt_valid).trim()]?.state !== "on";
 
 // What the salt entities are worth: weighed or gauged in the tank, worked out, or typed in and counted down.
 const SALT_SOURCES = new Set(["measured", "estimated", "declared"]);
@@ -412,6 +431,10 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
 
   // Too old to be believed: shown as to confirm, and nothing is worked out from it (#21).
   const { at: saltReadAt, stale: saltStale } = saltReading(hass, config, now);
+  // Not confirmed by its own sensor, the figure is worth nothing, whatever its age: left out.
+  const saltInvalid = saltNotValid(hass, config);
+  const saltRead = pct !== null || saltKg !== null;
+  if (saltInvalid) pct = saltKg = null;
 
   let autonomyDays = autonomyField.value !== null ? Math.max(0, Math.round(autonomyField.value)) : null;
   if (autonomyDays === null && !saltStale) {
@@ -451,8 +474,8 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   const waterChartUnit = waterTodayField.entity ? waterTodayField.unit || waterUnit : waterUnit;
   const dailyWater = computeDailyWaterHistory(rowsByEntity || {}, config, now, waterChartUnit);
 
-  const weightHistPts = isEntityId(config.salt_weight) ? normalizeHistoryRows(rowsByEntity?.[config.salt_weight.trim()]).filter((p) => p.num !== null) : [];
-  const levelHistPts = isEntityId(config.salt_level) ? normalizeHistoryRows(rowsByEntity?.[config.salt_level.trim()]).filter((p) => p.num !== null) : [];
+  const weightHistPts = saltPoints(rowsByEntity, config, config.salt_weight).filter((p) => p.num !== null);
+  const levelHistPts = saltPoints(rowsByEntity, config, config.salt_level).filter((p) => p.num !== null);
   const saltKgPts = weightHistPts.length
     ? weightHistPts
     : toNum(config.capacity_kg) > 0
@@ -472,8 +495,7 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   const criticalPct = toNum(config.thresholds?.critical ?? config.thresholds?.critical_pct) ?? DEFAULT_CRITICAL_PCT;
 
   const hasAny =
-    pct !== null ||
-    saltKg !== null ||
+    saltRead ||
     waterValue !== null ||
     waterTodayField.value !== null ||
     water7dField.value !== null ||
@@ -511,9 +533,9 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
   } else if (isOverdue) {
     status = "warn";
     statusText = t(hass, config, "st_regen_overdue");
-  } else if (saltStale) {
+  } else if (saltInvalid || saltStale) {
     status = "no_data";
-    statusText = t(hass, config, "st_salt_confirm");
+    statusText = t(hass, config, saltInvalid ? "st_salt_invalid" : "st_salt_confirm");
   } else if (pct !== null && pct <= warningPct) {
     status = "warn";
     statusText = t(hass, config, "st_salt_low");
@@ -539,9 +561,10 @@ export const computeSoftenerModel = (hass, config = {}, rowsByEntity = null, now
     saltOverTank,
     saltSource,
     saltStale,
+    saltInvalid,
     saltReadAt,
     // Said on the mini card too, in place of its figures.
-    saltAlert: saltAlarm || saltStale || saltOverTank || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
+    saltAlert: saltAlarm || saltInvalid || saltStale || saltOverTank || (saltSource !== "measured" && pct !== null && pct <= criticalPct),
     bagSize,
     capacityKg,
     autonomyDays,

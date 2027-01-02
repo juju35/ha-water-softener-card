@@ -147,6 +147,7 @@ export class WaterSoftenerBase extends HTMLElement {
       c.salt_weight,
       c.salt_alarm,
       c.salt_updated,
+      c.salt_valid,
       c.autonomy,
       c.next_refill,
       c.regenerations,
@@ -174,7 +175,7 @@ export class WaterSoftenerBase extends HTMLElement {
       : isEntityId(c.water) && (c.water_period === "today" || c.water_period === "total")
         ? c.water
         : null;
-    return [...new Set([c.regeneration_active, c.regenerations, c.power, c.salt_weight, c.salt_level, waterHist].filter(isEntityId).map((s) => s.trim()))];
+    return [...new Set([c.regeneration_active, c.regenerations, c.power, c.salt_weight, c.salt_level, c.salt_valid, waterHist].filter(isEntityId).map((s) => s.trim()))];
   }
 
   _signature() {
@@ -571,8 +572,8 @@ export class WaterSoftenerBase extends HTMLElement {
     if (model.saltStale && model.saltReadAt !== null) parts.push(this._tr("salt_read_on", { date: fmtDateShort(model.saltReadAt, locale) }));
     if (model.isRegenerating && model.powerW !== null) parts.push(`${fmtNum(model.powerW, 0, locale)} W`);
     // The pill says that the salt is unknown: what is still known goes under the name.
-    if (!parts.length && model.saltUnknown && model.waterValue !== null) parts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
-    const sub = parts.length ? parts.join(" · ") : this._tr("st_no_data");
+    if (!parts.length && (model.saltUnknown || model.saltInvalid) && model.waterValue !== null) parts.push(this._fmtVol(model.waterValue, model.waterUnit, locale));
+    const sub = parts.length ? parts.join(" · ") : this._tr(model.saltInvalid ? "st_salt_unknown" : "st_no_data");
     const entityAttr = model.moreInfoEntity ? ` data-act="more-info" data-entity="${esc(model.moreInfoEntity)}" role="button" tabindex="0" title="${esc(this._tr("tap_more_info"))}"` : "";
     const animate = this._config?.animations !== false;
     const filters = this._filters();
@@ -619,10 +620,10 @@ export class WaterSoftenerBase extends HTMLElement {
           ? `${fmtNum(model.saltKg, (counted || model.saltOverTank) && model.saltKg % 1 ? 1 : 0, locale)} kg`
           : "—";
     const saltNote =
-      model.saltUnavailable
+      model.saltUnavailable && !model.saltInvalid
         ? this._tr("unavailable")
-        : model.saltStale
-          ? [this._tr("st_salt_confirm"), model.saltReadAt !== null && this._tr("salt_read_on", { date: fmtDateShort(model.saltReadAt, locale) })].filter(Boolean).join(" · ")
+        : model.saltInvalid || model.saltStale
+          ? [this._tr(model.saltInvalid ? "st_salt_invalid" : "st_salt_confirm"), model.saltStale && model.saltReadAt !== null && this._tr("salt_read_on", { date: fmtDateShort(model.saltReadAt, locale) })].filter(Boolean).join(" · ")
         : model.saltOverTank
           ? this._tr("salt_tank_max", { kg: fmtNum(model.capacityKg, model.capacityKg % 1 ? 1 : 0, locale) })
           : counted
