@@ -82,7 +82,12 @@ const saltPoints = (rowsByEntity, config, entity) => {
     .map((r) => ({ ts: r.lu !== undefined ? r.lu * 1000 : Date.parse(r.last_updated || r.last_changed || ""), on: (r.s ?? r.state) === "on" }))
     .filter((v) => Number.isFinite(v.ts))
     .sort((a, b) => a.ts - b.ts);
-  return pts.filter((p) => validity.findLast((v) => v.ts <= p.ts + SALT_VALID_LAG_MS)?.on !== false);
+  // Both in time order: one pass over each, whatever their length.
+  let last = -1;
+  return pts.filter((p) => {
+    while (validity[last + 1]?.ts <= p.ts + SALT_VALID_LAG_MS) last++;
+    return validity[last]?.on !== false;
+  });
 };
 
 const mergeCloseEvents = (timestamps, mergeMs = REGEN_MERGE_MS) => {
