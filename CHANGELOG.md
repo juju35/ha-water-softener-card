@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 - 2027-01-02
+
+### Features
+- **Validity of the salt reading**: with `salt_valid`, a `binary_sensor`, a reserve that it does not confirm is shown as *To check*, in place of its figure and of *Out of salt* or *Low salt*, and is left out of the autonomy. A confirmed zero stays *Out of salt*, and an active salt alarm still comes first. On both cards and in the visual editor (#21).
+
 ## 1.6.2 - 2027-01-01
 
 ### Fixes
